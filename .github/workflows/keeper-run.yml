@@ -1,0 +1,144 @@
+# Runs the keeper from GitHub Actions: the same `runScheduled` the Worker runs,
+# behind services/keeper/src/gha/run.ts, configured from the same env in
+# wrangler.jsonc. One run per deployment per job; failure is the exit code.
+#
+# Each deployment runs on exactly one platform, chosen by the repository
+# variable KEEPER_PLATFORM_<LABEL> (`KEEPER_PLATFORM_GNOSIS_V2` for gnosis-v2):
+# `cloudflare`, the default, or `github`. keeper-deploy.yml ships the first;
+# this workflow schedules the second. Two schedulers sharing one wallet would
+# race for its nonce (docs/KEEPERS.md).
+#
+#   schedule          → each deployment on github whose Cron Trigger in
+#                       wrangler.jsonc is the schedule that fired
+#   manual dispatch   → any deployment, dry run by default
+#
+# The schedule lists the crons of the deployments that may run here, and
+# test/gha.test.ts holds each to the budget of every deployment it would run:
+# a run plus setup fits the job's timeout, and the timeout fits the interval.
+# Sepolia's ten minutes cannot pass that, and its graceBlocks (~1 h) is
+# shorter than GitHub's delays; dispatch it to exercise the whole path.
+#
+# GitHub's scheduler fails quietly: `schedule` fires only on the default branch,
+# runs are often late or dropped under load, and in a public repository
+# scheduled workflows are disabled after 60 days without activity. Set
+# HEARTBEAT_URL so a schedule that stops firing alerts — see
+# services/keeper/README.md.
+#
+# Secrets come from the GitHub Environment `keeper-<label>`: restricted to the
+# default branch, with no required reviewers — a reviewer gate would hold every
+# scheduled run.
+
+name: keeper-run
+
+permissions: {}
+
+on:
+  schedule:
+    # gnosis-v2, daily at 09:17 UTC.
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Deployment to run
+        type: choice
+        options: [sepolia-v2-rc4, gnosis-v2]
+        default: gnosis-v2
+      dry_run:
+        description: Estimate each batch without sending
+        type: boolean
+        default: true
+
+jobs:
+  deployments:
+    name: Choose deployments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      envs: ${{ steps.list.outputs.envs }}
+    defaults:
+      run:
+        working-directory: services/keeper
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: services/keeper
+          cache: true
+          require-lockfile: true
+
+      - id: list
+        env:
+          REQUESTED: ${{ inputs.environment }}
+          CRON: ${{ github.event.schedule }}
+          REPOSITORY_VARS: ${{ toJSON(vars) }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            envs=$(jq -cn --arg env "$REQUESTED" '[$env]')
+          else
+            envs=$(pnpm --silent deployments github --cron "$CRON")
+          fi
+          echo "envs=$envs" >> "$GITHUB_OUTPUT"
+
+  run:
+    name: ${{ matrix.env }}
+    needs: deployments
+    if: needs.deployments.outputs.envs != '[]'
+    runs-on: ubuntu-latest
+    # Covers setup plus the longest run its deployments allow. Held to that,
+    # and to each one's interval, by test/gha.test.ts.
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        env: ${{ fromJSON(needs.deployments.outputs.envs) }}
+    # Never two runs against one wallet at once. Queue rather than cancel:
+    # killing a run between sending a transaction and reading its receipt is
+    # exactly the uncertainty a keeper should not manufacture for itself.
+    concurrency:
+      group: keeper-run-${{ matrix.env }}
+      cancel-in-progress: false
+    environment:
+      name: keeper-${{ matrix.env }}
+    defaults:
+      run:
+        working-directory: services/keeper
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # No secrets in this step's environment.
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: services/keeper
+          cache: true
+          require-lockfile: true
+
+      - name: Check platform
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+        env:
+          TARGET: ${{ matrix.env }}
+          REPOSITORY_VARS: ${{ toJSON(vars) }}
+        run: |
+          if [ "$(pnpm --silent deployments github | jq --arg env "$TARGET" 'index($env)')" = null ]; then
+            echo "::warning title=$TARGET::$TARGET runs on Cloudflare. This run is safe only if keeper-$TARGET holds a different wallet from its Worker's."
+          fi
+
+      - name: Run keeper
+        env:
+          KEEPER_ENV: ${{ matrix.env }}
+          KEEPER_CRON: ${{ github.event.schedule }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
+          RPC_URL: ${{ secrets.RPC_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HEARTBEAT_URL: ${{ secrets.HEARTBEAT_URL }}
+        run: pnpm start:gha

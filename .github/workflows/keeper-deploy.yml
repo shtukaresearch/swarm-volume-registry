@@ -1,7 +1,11 @@
 # Deploys the keeper: every env in services/keeper/wrangler.jsonc, which holds
 # the current deployment's keeper for each network
-# (services/keeper/RELEASING.md). Runs on a merge to main that touches the
-# keeper, after keeper-ci passes, and by hand from main.
+# (services/keeper/RELEASING.md), that runs on Cloudflare. Runs on a merge to
+# main that touches the keeper, after keeper-ci passes, and by hand from main.
+#
+# An env whose repository variable KEEPER_PLATFORM_<LABEL> is `github` runs
+# from keeper-run.yml instead and is never deployed here: its Worker's cron
+# would be a second scheduler on the same wallet.
 #
 # It only uploads code and vars. Each Worker's wallet, RPC and Telegram secrets
 # live in Cloudflare and never pass through GitHub: they are set once by hand
@@ -64,11 +68,16 @@ jobs:
           require-lockfile: true
 
       - id: list
-        run: echo "envs=$(pnpm --silent deployments)" >> "$GITHUB_OUTPUT"
+        env:
+          REPOSITORY_VARS: ${{ toJSON(vars) }}
+        run: |
+          envs=$(pnpm --silent deployments cloudflare)
+          echo "envs=$envs" >> "$GITHUB_OUTPUT"
 
   deploy:
     name: Deploy ${{ matrix.env }}
     needs: deployments
+    if: needs.deployments.outputs.envs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Swarm VolumeRegistry keeper — one Cloudflare Worker per registry deployment",
+  "description": "Swarm VolumeRegistry keeper — one Cloudflare Worker per registry deployment, also runnable from GitHub Actions",
   "scripts": {
     "dev": "wrangler dev",
     "check:deploy": "node scripts/check-deploy.mjs",
@@ -11,16 +11,19 @@
     "check:types": "wrangler types --strict-vars false --check",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "deployments": "node scripts/deployments.mjs"
+    "deployments": "tsx scripts/deployments.ts",
+    "start:gha": "tsx src/gha/main.ts"
   },
   "dependencies": {
     "viem": "2.55.16"
   },
   "devDependencies": {
     "@types/node": "^24.19.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.6.3",
     "vitest": "^5.0.3",
-    "wrangler": "^4.134.0"
+    "wrangler": "^4.134.0",
+    "yaml": "^2.9.1"
   },
   "packageManager": "pnpm@12.9.1",
   "devEngines": {

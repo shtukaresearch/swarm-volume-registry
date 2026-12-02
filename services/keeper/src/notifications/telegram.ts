@@ -56,8 +56,10 @@ export function formatTelegramMessage(report: KeeperReport): string {
 function formatIssue(issue: KeeperIssue): string {
   return [
     `• ${issue.message}`,
-    ...(issue.volumeId ? [`  volume ${issue.volumeId}`] : []),
     ...(issue.hash ? [`  tx ${issue.hash}`] : []),
+    ...(issue.volumeId ? [`  volume ${issue.volumeId}`] : []),
+    ...(issue.volumeIds ? [`  ${issue.volumeIds.length} volumes:`] : []),
+    ...(issue.volumeIds ?? []).map((id) => `  ${id}`),
   ].join("\n");
 }
 

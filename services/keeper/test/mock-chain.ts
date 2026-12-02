@@ -161,8 +161,17 @@ export interface MockChainOptions {
   balance?: bigint;
   /** Fail every RPC request with this message. */
   failWith?: string;
-  /** Mark sent transactions as reverted. */
-  revertTx?: boolean;
+  /**
+   * Mark sent transactions as reverted. A string is the `require` reason a
+   * replay of the call reverts with, and `""` a revert with no data; `true`
+   * models one whose replay succeeds.
+   */
+  revertTx?: boolean | string;
+  /**
+   * An `eth_call` whose gas limit is below this reverts with no data, as one
+   * that runs out of gas inside PostageStamp does.
+   */
+  callNeedsGas?: bigint;
   /** Reject these sends (1-based, counting every attempt), as a node would. */
   rejectSends?: number[];
   /** Never return a receipt, to model a stuck transaction. */
@@ -223,6 +232,7 @@ export function mockChain(options: MockChainOptions = {}) {
   let multicallCount = 0;
   let sendAttempts = 0;
   let postageReads = 0;
+  let replays = 0;
 
   const find = (id: Hex) =>
     volumes.find((v) => v.volumeId.toLowerCase() === id.toLowerCase());
@@ -307,6 +317,17 @@ export function mockChain(options: MockChainOptions = {}) {
               accountActive: false,
             };
         return encodeFunctionResult({ abi: registryAbi, functionName, result: view });
+      }
+      case "trigger": {
+        replays += 1;
+        const reason =
+          typeof options.revertTx === "string"
+            ? options.revertTx === ""
+              ? "0x"
+              : encodeErrorResult({ abi: solidityError, errorName: "Error", args: [options.revertTx] })
+            : revertFor((args as readonly [readonly Hex[]])[0]);
+        if (reason !== undefined) throw new Revert(reason);
+        return "0x";
       }
       default:
         throw new Error(`mock registry: unhandled ${functionName}`);
@@ -471,8 +492,13 @@ export function mockChain(options: MockChainOptions = {}) {
           gasUsed: "0x0",
           transactions: [],
         };
-      case "eth_call":
-        return handleCall(args[0] as { to: Address; data: Hex });
+      case "eth_call": {
+        const tx = args[0] as { to: Address; data: Hex; gas?: Hex };
+        if (options.callNeedsGas !== undefined && tx.gas && BigInt(tx.gas) < options.callNeedsGas) {
+          throw new Revert("0x");
+        }
+        return handleCall(tx);
+      }
       case "eth_estimateGas":
         return estimateGas(args[0] as { to: Address; data: Hex }, args[1]);
       case "eth_getBalance":
@@ -506,7 +532,9 @@ export function mockChain(options: MockChainOptions = {}) {
         const hash = args[0] as Hex;
         const sent = receipts.get(hash);
         if (!sent || options.dropReceipts) return null;
-        const reverted = options.revertTx || revertFor(sent.volumeIds) !== undefined;
+        const reverted =
+          (options.revertTx !== undefined && options.revertTx !== false) ||
+          revertFor(sent.volumeIds) !== undefined;
         return {
           transactionHash: hash,
           transactionIndex: "0x0",
@@ -564,6 +592,10 @@ export function mockChain(options: MockChainOptions = {}) {
     /** How many PostageStamp reads were made. */
     get postageReads() {
       return postageReads;
+    },
+    /** How many times `trigger(bytes32[])` was replayed with eth_call. */
+    get replays() {
+      return replays;
     },
   };
 }

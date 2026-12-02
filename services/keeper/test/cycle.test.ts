@@ -392,7 +392,7 @@ describe("per-volume outcomes", () => {
       expect(v).toEqual({
         volumeId: v.volumeId,
         status: "failed",
-        error: "gas estimation failed: Pausable: paused",
+        error: "Not sent, as it would revert: PostageStamp is paused, so no batch can be topped up until it is unpaused.",
       });
     }
   });
@@ -405,7 +405,7 @@ describe("per-volume outcomes", () => {
     expect(chain.batches).toEqual([]);
     expect(result.failed.sort()).toEqual([volumeId(1), volumeId(2)]);
     for (const v of result.volumes) {
-      expect(v.error).toMatch(/^gas estimation failed: .*gas required exceeds allowance/);
+      expect(v.error).toMatch(/^Not sent: the batch needs more gas than one transaction may carry/);
     }
   });
 
@@ -472,6 +472,43 @@ describe("bounds and failures", () => {
     expect(result.volumes.map((v) => v.status)).toEqual(["reverted", "reverted"]);
     expect(result.volumes[0]?.hash).toBeDefined();
     expect(result.failed).toEqual(inCycleOrder([1, 2]));
+  });
+
+  // A reverted receipt has no logs; the reason comes from replaying the call.
+  test("a reverted transaction is replayed once for its reason", async () => {
+    const chain = mockChain({ volumes: [due(1), due(2)], revertTx: "Pausable: paused" });
+    const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
+
+    expect(chain.replays).toBe(1);
+    const paused = "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.";
+    expect(result.volumes.map((v) => v.error)).toEqual([paused, paused]);
+  });
+
+  test("a revert without data that a replay without the limit clears is out of gas", async () => {
+    const chain = mockChain({ volumes: [due(1)], revertTx: true, callNeedsGas: 10n ** 9n });
+    const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
+
+    expect(result.volumes[0]?.error).toMatch(
+      `Ran out of gas: the batch needed more than its ${chain.sentGas[0]!.toLocaleString("en-US")} gas limit.`,
+    );
+  });
+
+  test("a revert without data that no limit clears says it is not out of gas", async () => {
+    const chain = mockChain({ volumes: [due(1)], revertTx: "" });
+    const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
+
+    expect(result.volumes[0]?.error).toBe(
+      "Reverted with no reason. Not out of gas: it reverts even without a gas limit.",
+    );
+  });
+
+  test("a revert the replay does not reproduce says so", async () => {
+    const chain = mockChain({ volumes: [due(1)], revertTx: true });
+    const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
+
+    expect(result.volumes[0]?.error).toBe(
+      `Reverted, but a replay at block ${BLOCK} succeeds, so the cause has passed. Its volumes are retried next cycle.`,
+    );
   });
 
   // KEEPERS.md: process every configured volume even if an earlier one fails,

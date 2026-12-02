@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { decodeErrorResult, encodeErrorResult, encodeFunctionData } from "viem";
-import { registryAbi } from "../src/keeper/abi.js";
+import { postageErrorsAbi, registryAbi, triggerAbi } from "../src/keeper/abi.js";
 
 // `forge inspect VolumeRegistry methodIdentifiers`, run against
 // contracts/src/VolumeRegistry.sol. The hand-written ABI has to encode the same
@@ -118,4 +118,27 @@ describe("registry error ABI", () => {
       args: [1n, 17_280n],
     });
   });
+});
+
+// From the verified ABI of the Sepolia PostageStamp (sourcify), the same
+// source as Gnosis's.
+const POSTAGE_SELECTORS: Record<
+  (typeof postageErrorsAbi)[number]["name"],
+  `0x${string}`
+> = {
+  BatchDoesNotExist: "0x4ee9bc0f",
+  BatchExpired: "0x68aebbc5",
+  BatchTooSmall: "0x7103b805",
+  InsufficientBalance: "0xf4d678b8",
+  TransferFailed: "0x90b8ec18",
+};
+
+describe("PostageStamp error ABI", () => {
+  for (const [name, selector] of Object.entries(POSTAGE_SELECTORS)) {
+    test(`${name} decodes from ${selector}, through trigger's ABI`, () => {
+      expect(decodeErrorResult({ abi: triggerAbi, data: selector })).toMatchObject({
+        errorName: name,
+      });
+    });
+  }
 });

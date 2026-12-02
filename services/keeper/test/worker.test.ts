@@ -70,8 +70,13 @@ function serve(url: string, init?: RequestInit): Promise<Response> | Response {
   const chain = "httpErrorOn" in route ? route.chain : route;
   return chain.request({ method, params }).then(
     (result) => Response.json({ jsonrpc: "2.0", id, result }),
-    (err: Error & { code?: number }) =>
-      Response.json({ jsonrpc: "2.0", id, error: { code: err.code ?? -32000, message: err.message } }),
+    // `data` carries a revert's encoded reason, as a node returns it.
+    (err: Error & { code?: number; data?: unknown }) =>
+      Response.json({
+        jsonrpc: "2.0",
+        id,
+        error: { code: err.code ?? -32000, message: err.message, data: err.data },
+      }),
   );
 }
 
@@ -143,7 +148,7 @@ describe("scheduled", () => {
 
   // KEEPERS.md: never report a successful invocation for a run that failed.
   test("a failed volume fails the invocation, and pages with where and what", async () => {
-    rpc.set(LIVE, mockChain({ volumes: [due(1)], revertTx: true }));
+    rpc.set(LIVE, mockChain({ volumes: [due(1)], revertTx: "Pausable: paused" }));
 
     const { outcome, noRetry } = await scheduled(env());
 
@@ -159,7 +164,7 @@ describe("scheduled", () => {
     const hash = report.volumes![0]!.hash!;
     expect(telegram.sent).toHaveLength(1);
     const alert = telegram.sent[0]!;
-    for (const expected of ["keeper-test", "Sepolia (11155111)", REGISTRY, "transaction reverted", volumeId(1), hash]) {
+    for (const expected of ["keeper-test", "Sepolia (11155111)", REGISTRY, "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.", volumeId(1), hash]) {
       expect(alert).toContain(expected);
     }
   });

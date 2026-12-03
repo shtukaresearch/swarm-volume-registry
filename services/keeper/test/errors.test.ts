@@ -20,26 +20,26 @@ describe("describeRevert", () => {
   test("a PostageStamp error says what it means", () => {
     const data = encodeErrorResult({ abi: triggerAbi, errorName: "InsufficientBalance" });
     expect(describeRevert(revert(data))).toBe(
-      "PostageStamp's minimum validity is above the registry's graceBlocks, so every top-up fails until it is lowered",
+      "PostageStamp minimum validity exceeds graceBlocks",
     );
   });
 
   test("a require reason says what it means", () => {
     const data = encodeErrorResult({ abi: solidity, errorName: "Error", args: ["BZZ_APPROVE_FAIL"] });
     expect(describeRevert(revert(data))).toBe(
-      "the registry could not approve BZZ to PostageStamp: a registry fault",
+      "BZZ approve to PostageStamp failed (bug)",
     );
   });
 
   test("a panic is a fault, with its kind", () => {
     const data = encodeErrorResult({ abi: solidity, errorName: "Panic", args: [0x11n] });
-    expect(describeRevert(revert(data))).toMatch(/^the contract panicked \(.*overflow.*\): a fault$/);
+    expect(describeRevert(revert(data))).toMatch(/^panic: .*overflow.* \(bug\)$/);
   });
 
   test("an unknown reason is named, not dropped", () => {
     const data = encodeErrorResult({ abi: solidity, errorName: "Error", args: ["SOMETHING_NEW"] });
     expect(describeRevert(revert(data))).toBe(
-      "the contract reverted with SOMETHING_NEW, which the keeper does not recognise",
+      "unknown revert SOMETHING_NEW",
     );
   });
 
@@ -60,7 +60,7 @@ describe("isBare", () => {
 describe("notSent", () => {
   test("an estimate that fails for another reason says so", () => {
     expect(notSent(new Error("socket hang up"))).toBe(
-      "Not sent: estimating its gas failed: socket hang up",
+      "Not sent: gas estimate failed: socket hang up",
     );
   });
 });

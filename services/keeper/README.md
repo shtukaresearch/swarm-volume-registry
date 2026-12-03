@@ -25,7 +25,7 @@ Each env in [`wrangler.jsonc`](./wrangler.jsonc) is one registry deployment, key
 
 Every run writes one JSON object to Workers Logs (`kind: "keeper/run"`) at the level matching its `status`:
 
-- **`failure`** (`console.error`) — invalid configuration, no usable RPC endpoint, the registry unreadable, or any volume whose transaction failed or reverted, or whose batch was not sent because its gas estimate failed. One failed volume does not stop the rest being attempted. The invocation itself then fails, so Cron Events shows it too.
+- **`failure`** (`console.error`) — invalid configuration, no usable RPC endpoint, the registry unreadable, or any volume whose transaction failed or reverted, or whose batch was not sent because its gas estimate failed. One failed volume does not stop the rest being attempted. A reverted receipt has no logs, so the keeper replays the call on its block for the reason. A revert with no data that succeeds without the gas limit is reported as out of gas. Each failure is described in [`src/keeper/errors.ts`](./src/keeper/errors.ts) as what happened, its likely cause and what happens next, and a batch's volumes share one failure. The invocation itself then fails, so Cron Events shows it too.
 - **`warning`** (`console.warn`) — a transaction unconfirmed within `RECEIPT_TIMEOUT_MS` (its volumes are `pending`), a failover to a secondary RPC, the wallet below `MIN_BALANCE_WEI`, a `TopupSkipped` (`NoAuth`: payer revoked; `PaymentFailed`: out of BZZ or allowance; `NotActive`: retired before the batch reached it; `NotFound`: not a volume in this registry), a retirement, deferred work, or dry-run mode.
 - **`ok`** (`console.log`).
 

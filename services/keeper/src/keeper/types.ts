@@ -68,6 +68,8 @@ export interface VolumeResult {
 export interface KeeperIssue {
   message: string;
   volumeId?: Hex;
+  /** Every volume a batch's failure took down, when there is more than one. */
+  volumeIds?: Hex[];
   hash?: Hex;
 }
 

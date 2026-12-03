@@ -1,7 +1,5 @@
 import type { Account, Address, Chain, Client, Hex, Transport } from "viem";
 import {
-  BaseError,
-  ContractFunctionRevertedError,
   hexToBigInt,
   keccak256,
   numberToHex,
@@ -13,10 +11,19 @@ import {
   getBlockNumber,
   getTransactionCount,
   multicall,
+  simulateContract,
   waitForTransactionReceipt,
 } from "viem/actions";
 import { getAction } from "viem/utils";
-import { VOLUME_STATUS, registryAbi } from "../abi.js";
+import { VOLUME_STATUS, registryAbi, triggerAbi } from "../abi.js";
+import {
+  isBare,
+  notSent,
+  revertOf,
+  reverted,
+  sendFailed,
+  unconfirmed,
+} from "../errors.js";
 import { decodeCycleEvents, summarizeVolume } from "../events.js";
 import type {
   KeeperIssue,
@@ -360,7 +367,7 @@ export async function runKeeperCycle<
         gas = await estimateTriggerGas(client, { registry, volumeIds });
       }
     } catch (err) {
-      const error = `gas estimation failed: ${revertReason(err as Error)}`;
+      const error = notSent(err);
       return volumeIds.map((volumeId) => ({ volumeId, status: "failed" as const, error }));
     }
 
@@ -394,7 +401,13 @@ export async function runKeeperCycle<
         gasUsed: receipt.gasUsed,
       };
       if (receipt.status !== "success") {
-        return batch.map((v) => ({ volumeId: v.volumeId, ...mined, status: "reverted" as const }));
+        const error = await whyReverted(volumeIds, gas, receipt.blockNumber);
+        return batch.map((v) => ({
+          volumeId: v.volumeId,
+          ...mined,
+          status: "reverted" as const,
+          error,
+        }));
       }
 
       const decoded = decodeCycleEvents(receipt.logs, registry);
@@ -424,8 +437,53 @@ export async function runKeeperCycle<
         volumeId: v.volumeId,
         status: "failed" as const,
         ...(hash ? { hash } : {}),
-        error: message(err),
+        error: hash ? unconfirmed(err) : sendFailed(err),
       }));
+    }
+  }
+
+  /**
+   * Why a mined batch reverted. A reverted receipt carries no logs and no
+   * revert data, so the call is replayed with the same gas limit on the state
+   * at the end of its block. That block is a few seconds old, well within
+   * what a non-archive node keeps. It is not the exact state the transaction
+   * ran on, so a replay that succeeds is reported as such.
+   *
+   * Out of gas inside PostageStamp reaches the registry as a revert with no
+   * data, the same as any bare revert. So a replay that reverts without data
+   * runs again without the limit, and succeeding there means out of gas.
+   */
+  async function whyReverted(volumeIds: Hex[], gas: bigint, blockNumber: bigint): Promise<string> {
+    const replay = (limit?: bigint) =>
+      getAction(
+        client,
+        simulateContract,
+        "simulateContract",
+      )({
+        address: registry,
+        abi: triggerAbi,
+        functionName: "trigger",
+        args: [volumeIds],
+        account: client.account,
+        gas: limit,
+        blockNumber,
+      } as never);
+
+    try {
+      await replay(gas);
+      return reverted.notReproduced(blockNumber);
+    } catch (err) {
+      const revert = revertOf(err);
+      if (!revert) return reverted.unexplained(err);
+      if (!isBare(revert)) return reverted.because(revert);
+      try {
+        await replay();
+        return reverted.outOfGas(gas);
+      } catch (again) {
+        const revert = revertOf(again);
+        if (!revert) return reverted.unexplained(again);
+        return isBare(revert) ? reverted.bare() : reverted.because(revert);
+      }
     }
   }
 
@@ -464,19 +522,3 @@ const SKIP_WARNINGS: Record<string, string> = {
   NotFound: "not a volume in this registry",
 };
 
-/**
- * A gas estimate's revert, as its reason: the registry's error name, a
- * `require` message such as PostageStamp's when paused, or the node's own
- * message when there is no revert data to decode, as with out of gas.
- */
-function revertReason(err: Error): string {
-  const reverted =
-    err instanceof BaseError
-      ? err.walk((e) => e instanceof ContractFunctionRevertedError)
-      : null;
-  if (reverted instanceof ContractFunctionRevertedError) {
-    if (reverted.data && reverted.data.errorName !== "Error") return reverted.data.errorName;
-    if (reverted.reason) return reverted.reason;
-  }
-  return err instanceof BaseError ? err.details || err.shortMessage : message(err);
-}

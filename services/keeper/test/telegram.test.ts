@@ -39,6 +39,16 @@ describe("formatTelegramMessage", () => {
     expect(text).toContain(TX);
   });
 
+  test("a batch failure names its tx once and lists every volume", () => {
+    const OTHER = `0x${"ef".repeat(32)}` as const;
+    const text = formatTelegramMessage(
+      report({ failures: [{ volumeIds: [VOLUME, OTHER], hash: TX, message: "Ran out of gas." }] }),
+    );
+    expect(text).toContain(
+      `• Ran out of gas.\n  tx ${TX}\n  2 volumes:\n  ${VOLUME}\n  ${OTHER}`,
+    );
+  });
+
   test("leads with the status at a glance", () => {
     expect(formatTelegramMessage(report())).toMatch(/^🔴 keeper-gnosis: 1 volume failed/);
     expect(formatTelegramMessage(report({ status: "warning", summary: "s" }))).toMatch(/^🟡/);

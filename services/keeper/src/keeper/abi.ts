@@ -127,6 +127,22 @@ export const registryAbi = [
   { type: "error", name: "ZeroAddress", inputs: [] },
 ] as const;
 
+/**
+ * PostageStamp's errors from `topUp`, which reach the keeper through `trigger`
+ * unchanged. A decode table like the registry's errors above; each is a fault
+ * per ADR-0007.
+ */
+export const postageErrorsAbi = [
+  { type: "error", name: "BatchDoesNotExist", inputs: [] },
+  { type: "error", name: "BatchExpired", inputs: [] },
+  { type: "error", name: "BatchTooSmall", inputs: [] },
+  { type: "error", name: "InsufficientBalance", inputs: [] },
+  { type: "error", name: "TransferFailed", inputs: [] },
+] as const;
+
+/** What `trigger` is estimated and replayed against, so every revert decodes. */
+export const triggerAbi = [...registryAbi, ...postageErrorsAbi] as const;
+
 /** `Status` enum values (IVolumeRegistryViews.sol). */
 export const VOLUME_STATUS = { active: 1, retired: 2 } as const;
 

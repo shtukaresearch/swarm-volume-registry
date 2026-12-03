@@ -81,12 +81,28 @@ describe("cycleReport", () => {
     });
   });
 
-  test("a reverted volume is a failure naming the volume and its tx", async () => {
-    const report = await reportFor([due(1)], { chain: { revertTx: true } });
+  test("a reverted volume is a failure naming the volume, its tx and why", async () => {
+    const report = await reportFor([due(1)], { chain: { revertTx: "Pausable: paused" } });
     expect(report.status).toBe("failure");
     expect(report.summary).toBe("keeper-sepolia: 1 volume failed");
     expect(report.failures).toEqual([
-      { volumeId: volumeId(1), hash: report.volumes![0]!.hash!, message: "transaction reverted" },
+      {
+        volumeId: volumeId(1),
+        hash: report.volumes![0]!.hash!,
+        message: "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.",
+      },
+    ]);
+  });
+
+  test("a reverted batch is one failure listing its volumes", async () => {
+    const report = await reportFor([due(1), due(2)], { chain: { revertTx: "Pausable: paused" } });
+    expect(report.summary).toBe("keeper-sepolia: 2 volumes failed");
+    expect(report.failures).toEqual([
+      {
+        volumeIds: report.volumes!.map((v) => v.volumeId),
+        hash: report.volumes![0]!.hash!,
+        message: "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.",
+      },
     ]);
   });
 

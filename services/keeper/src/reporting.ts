@@ -61,7 +61,10 @@ const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 function summarize(deployment: string, status: RunStatus, failures: KeeperIssue[], warnings: KeeperIssue[], detail: string): string {
   if (status === "failure") {
-    const volumes = failures.filter((f) => f.volumeId).length;
+    const volumes = failures.reduce(
+      (n, f) => n + (f.volumeIds?.length ?? (f.volumeId ? 1 : 0)),
+      0,
+    );
     return volumes > 0
       ? `${deployment}: ${plural(volumes, "volume")} failed`
       : `${deployment}: run failed — ${failures[0]!.message}`;
@@ -122,16 +125,28 @@ export function cycleReport(input: CycleReportInput): KeeperReport {
 
   const failures: KeeperIssue[] = [];
   if (result.error) failures.push({ message: brief(result.error) });
+  // A batch fails as a whole, so its volumes share one issue rather than
+  // repeating the same reason and transaction once each.
+  let last: KeeperIssue | undefined;
   for (const volume of result.volumes) {
-    if (volume.status !== "failed" && volume.status !== "reverted") continue;
-    failures.push({
+    if (volume.status !== "failed" && volume.status !== "reverted") {
+      last = undefined;
+      continue;
+    }
+    const message = brief(
+      volume.error ?? (volume.status === "reverted" ? "transaction reverted" : "transaction failed"),
+    );
+    if (last && last.message === message && last.hash === volume.hash) {
+      last.volumeIds = [...(last.volumeIds ?? [last.volumeId!]), volume.volumeId];
+      delete last.volumeId;
+      continue;
+    }
+    last = {
       volumeId: volume.volumeId,
       ...(volume.hash ? { hash: volume.hash } : {}),
-      message:
-        volume.status === "reverted"
-          ? "transaction reverted"
-          : brief(volume.error ?? "transaction failed"),
-    });
+      message,
+    };
+    failures.push(last);
   }
 
   const warnings: KeeperIssue[] = [...endpointWarnings(input.endpoints)];

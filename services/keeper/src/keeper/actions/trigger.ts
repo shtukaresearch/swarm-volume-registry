@@ -1,7 +1,7 @@
 import type { Account, Address, Chain, Client, Hex, Transport } from "viem";
 import { estimateContractGas, writeContract } from "viem/actions";
 import { getAction } from "viem/utils";
-import { registryAbi } from "../abi.js";
+import { triggerAbi } from "../abi.js";
 
 export type EstimateTriggerGasParameters = {
   registry: Address;
@@ -84,7 +84,7 @@ export async function estimateTriggerGas<
     "estimateContractGas",
   )({
     address: registry,
-    abi: registryAbi,
+    abi: triggerAbi,
     functionName: "trigger",
     args: [volumeIds],
     account,
@@ -136,7 +136,7 @@ export async function trigger<
     "writeContract",
   )({
     address: registry,
-    abi: registryAbi,
+    abi: triggerAbi,
     functionName: "trigger",
     args: [volumeIds],
     account,

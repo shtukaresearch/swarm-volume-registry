@@ -42,10 +42,10 @@ describe("formatTelegramMessage", () => {
   test("a batch failure names its tx once and lists every volume", () => {
     const OTHER = `0x${"ef".repeat(32)}` as const;
     const text = formatTelegramMessage(
-      report({ failures: [{ volumeIds: [VOLUME, OTHER], hash: TX, message: "Ran out of gas." }] }),
+      report({ failures: [{ volumeIds: [VOLUME, OTHER], hash: TX, message: "Out of gas at its 3,599,698 limit" }] }),
     );
     expect(text).toContain(
-      `• Ran out of gas.\n  tx ${TX}\n  2 volumes:\n  ${VOLUME}\n  ${OTHER}`,
+      `• Out of gas at its 3,599,698 limit\n  tx ${TX}\n  2 volumes:\n  ${VOLUME}\n  ${OTHER}`,
     );
   });
 

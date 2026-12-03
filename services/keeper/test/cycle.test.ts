@@ -392,7 +392,7 @@ describe("per-volume outcomes", () => {
       expect(v).toEqual({
         volumeId: v.volumeId,
         status: "failed",
-        error: "Not sent, as it would revert: PostageStamp is paused, so no batch can be topped up until it is unpaused.",
+        error: "Not sent, would revert: PostageStamp is paused",
       });
     }
   });
@@ -405,7 +405,7 @@ describe("per-volume outcomes", () => {
     expect(chain.batches).toEqual([]);
     expect(result.failed.sort()).toEqual([volumeId(1), volumeId(2)]);
     for (const v of result.volumes) {
-      expect(v.error).toMatch(/^Not sent: the batch needs more gas than one transaction may carry/);
+      expect(v.error).toMatch(/^Not sent: over the 16,777,216 transaction gas cap$/);
     }
   });
 
@@ -480,7 +480,7 @@ describe("bounds and failures", () => {
     const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
 
     expect(chain.replays).toBe(1);
-    const paused = "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.";
+    const paused = "Reverted: PostageStamp is paused";
     expect(result.volumes.map((v) => v.error)).toEqual([paused, paused]);
   });
 
@@ -489,7 +489,7 @@ describe("bounds and failures", () => {
     const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
 
     expect(result.volumes[0]?.error).toMatch(
-      `Ran out of gas: the batch needed more than its ${chain.sentGas[0]!.toLocaleString("en-US")} gas limit.`,
+      `Out of gas at its ${chain.sentGas[0]!.toLocaleString("en-US")} limit`,
     );
   });
 
@@ -498,7 +498,7 @@ describe("bounds and failures", () => {
     const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
 
     expect(result.volumes[0]?.error).toBe(
-      "Reverted with no reason. Not out of gas: it reverts even without a gas limit.",
+      "Reverted with no reason (not out of gas)",
     );
   });
 
@@ -507,7 +507,7 @@ describe("bounds and failures", () => {
     const result = await runKeeperCycle(chain.client, { registry: REGISTRY });
 
     expect(result.volumes[0]?.error).toBe(
-      `Reverted, but a replay at block ${BLOCK} succeeds, so the cause has passed. Its volumes are retried next cycle.`,
+      `Reverted; replay at block ${BLOCK} succeeds`,
     );
   });
 

@@ -164,7 +164,7 @@ describe("scheduled", () => {
     const hash = report.volumes![0]!.hash!;
     expect(telegram.sent).toHaveLength(1);
     const alert = telegram.sent[0]!;
-    for (const expected of ["keeper-test", "Sepolia (11155111)", REGISTRY, "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.", volumeId(1), hash]) {
+    for (const expected of ["keeper-test", "Sepolia (11155111)", REGISTRY, "Reverted: PostageStamp is paused", volumeId(1), hash]) {
       expect(alert).toContain(expected);
     }
   });

@@ -89,7 +89,7 @@ describe("cycleReport", () => {
       {
         volumeId: volumeId(1),
         hash: report.volumes![0]!.hash!,
-        message: "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.",
+        message: "Reverted: PostageStamp is paused",
       },
     ]);
   });
@@ -101,7 +101,7 @@ describe("cycleReport", () => {
       {
         volumeIds: report.volumes!.map((v) => v.volumeId),
         hash: report.volumes![0]!.hash!,
-        message: "Reverted: PostageStamp is paused, so no batch can be topped up until it is unpaused.",
+        message: "Reverted: PostageStamp is paused",
       },
     ]);
   });

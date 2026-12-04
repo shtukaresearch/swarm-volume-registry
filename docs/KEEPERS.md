@@ -1,6 +1,6 @@
 # Running a keeper
 
-A keeper is an off-chain job that periodically calls `trigger` to keep one or more volumes funded. Calling `trigger` is permissionless: the keeper needs no authorization from the volume owner and pays only gas. The BZZ for each top-up comes from the volume's payer. This guide covers registry release `v2-rc4` on the Sepolia testnet; contract details are in [Usage](./usage.md).
+A keeper is an off-chain job that periodically calls `trigger` to keep one or more volumes funded. Calling `trigger` is permissionless: the keeper needs no authorization from the volume owner and pays only gas. The BZZ for each top-up comes from the volume's payer. This guide covers registry release `v2` on Gnosis Chain, and release candidate `v2-rc4` on the Sepolia testnet, which has the same contract source; contract details are in [Usage](./usage.md).
 
 Users should run their own keeper, or arrange for one they trust. Any keeper operated by the registry project is altruistic and best-effort.
 
@@ -8,7 +8,7 @@ Users should run their own keeper, or arrange for one they trust. Any keeper ope
 
 A keeper needs:
 
-- The chain ID and `VolumeRegistry` address: `11155111` and `0xe491308994af391a32191a8c380ca818dad332a4` for `v2-rc4` ([Usage §2](./usage.md#2-contract-addresses)).
+- The chain ID and `VolumeRegistry` address ([Usage §2](./usage.md#2-contract-addresses)): `100` and `0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef` for Gnosis `v2`, or `11155111` and `0xe491308994af391a32191a8c380ca818dad332a4` for Sepolia `v2-rc4`.
 - The volume IDs it is responsible for, or a policy for choosing them from the active set.
 - At least one RPC endpoint, preferably several from independent providers.
 - A transaction-signing wallet funded with the chain's native gas token.
@@ -21,7 +21,7 @@ The volume's payer separately needs enough BZZ and allowance. A keeper cannot ma
 
 ## Contract interface
 
-The keeper surface is declared in two Solidity interfaces at tag `v2-rc4`, in [`contracts/src/interfaces/`](https://github.com/shtukaresearch/swarm-volume-registry/tree/v2-rc4/contracts/src/interfaces):
+The keeper surface is declared in two Solidity interfaces at tag `v2`, in [`contracts/src/interfaces/`](https://github.com/shtukaresearch/swarm-volume-registry/tree/v2/contracts/src/interfaces):
 
 - `IVolumeRegistryKeeper`: `trigger(bytes32)`, `trigger(bytes32[])`, `reap(bytes32)`.
 - `IVolumeRegistryViews`: enumeration (`getActiveVolumes`, `getActiveVolumeCount`, `getVolume`), the events, and the `SkipReason`, `RetireReason` and `Status` enums.
@@ -29,7 +29,7 @@ The keeper surface is declared in two Solidity interfaces at tag `v2-rc4`, in [`
 A keeper needs nothing else. Take the full ABI from the deployment record ([Usage §2](./usage.md#abi-and-solidity-interfaces)), or build a narrower one from these two interfaces. A keeper whose ABI holds only these functions cannot call owner or payer functions by mistake:
 
 ```sh
-git clone --branch v2-rc4 --recurse-submodules https://github.com/shtukaresearch/swarm-volume-registry
+git clone --branch v2 --recurse-submodules https://github.com/shtukaresearch/swarm-volume-registry
 cd swarm-volume-registry/contracts
 forge inspect IVolumeRegistryKeeper abi --json > keeper.abi.json
 forge inspect IVolumeRegistryViews  abi --json > views.abi.json
@@ -51,14 +51,14 @@ All four are a successful transaction. In particular, unlike earlier releases, `
 A keeper transaction reverts only on:
 
 - **out of gas**, the only routine cause ([Gas usage](#gas-usage));
-- **a paused `PostageStamp`**, or a paused Sepolia BZZ token, which affects every volume;
+- **a paused `PostageStamp`**, or on Sepolia a paused BZZ token, which affects every volume;
 - **a fault** in the registry, Postage or the token, which should be reported.
 
 So a successful receipt means every requested volume was processed, and a revert always needs attention. A keeper does not have to tell a payment failure apart from an infrastructure failure by examining revert data: payment failures never revert.
 
 ## Calling the contract
 
-Either entry point is fine on `v2-rc4`:
+Either entry point is fine on `v2`:
 
 - **`trigger(bytes32)`, one transaction per volume.** A revert affects only that volume, and each volume has its own transaction hash.
 - **`trigger(bytes32[])`, one transaction for several volumes.** It saves the 21k transaction base cost and nonce handling for all but one volume. It is all-or-nothing: an out-of-gas or a fault on any volume rolls back the whole batch, and no volume in it is topped up. Keep batches small enough that one failure does not hold up many volumes. This is what the [reference keeper](#reference-implementation) does.
@@ -73,10 +73,13 @@ Process every configured volume even if an earlier one fails, but report the run
 
 The gas `trigger` uses depends on the state when it executes:
 
-| Path | Gas, Sepolia `v2-rc4` |
-|---|---|
-| Nothing due, skipped, or retired | ≈ 22–50k |
-| Topped up | ≈ 400–850k, mostly `PostageStamp.topUp` |
+| Path | Gnosis Chain | Sepolia `v2-rc4` |
+|---|---|---|
+| Nothing due, skipped, or retired | not yet measured | ≈ 22–50k |
+| Topped up, single `trigger` | ≈ 320–710k | ≈ 400–850k |
+| Topped up, per volume in a batched `trigger` | ≈ 190–230k | ≈ 375–410k |
+
+Top-ups cost mostly `PostageStamp.topUp`. The Gnosis figures are observed v1 top-ups through the same `PostageStamp` (December 2026); v2 adds a few thousand gas of balance, allowance and permit-expiry reads per top-up. Sepolia charges EIP-8037 state gas, which Gnosis does not, so the same call costs more there.
 
 An estimate taken while a batch is at target, for example in the block right after a top-up or right after another keeper's trigger, measures the cheap path. Every block drains the batch, so by the time the transaction executes there may be a deficit. A transaction sent with that estimate as its gas limit then takes the top-up path and reverts out of gas. We ran into this while testing the examples in [Usage](./usage.md): a trigger sent one block after its volume was created failed this way.
 
@@ -95,7 +98,7 @@ Treat an out-of-gas revert as a keeper failure.
 
 ## Scheduling
 
-Run the keeper substantially more often than the runway that `graceBlocks` represents. On `v2-rc4`, `graceBlocks` is 300, about one hour; the reference keeper runs every ten minutes.
+Run the keeper substantially more often than the runway that `graceBlocks` represents. On Gnosis `v2`, `graceBlocks` is 120960, about seven days. On Sepolia `v2-rc4` it is 300, about one hour, and the [reference keeper](#reference-implementation) runs there every ten minutes.
 
 Do not treat `graceBlocks × expected block time` as a precise deadline. Block production, transaction inclusion, gas prices, RPC availability and the postage price all vary. Leave enough margin for several missed runs and delayed transactions. The worst-case survival bound is in [Usage §15](./usage.md#15-survival-guarantee).
 

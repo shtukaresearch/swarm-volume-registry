@@ -7,6 +7,7 @@ Cloudflare Cron Triggers are the only scheduler. GitHub Actions tests the Worker
 | Env | Worker | Chain | Registry | Schedule |
 |---|---|---|---|---|
 | `sepolia-v2-rc4` | `keeper-cloudflare-sepolia-v2-rc4` | Sepolia (11155111) | v2-rc4 `0xe4913089…dad332a4` | every 10 minutes |
+| `gnosis-v2` | `keeper-cloudflare-gnosis-v2` | Gnosis (100) | v2 `0x27b4d5fb…a06eef` | daily, 09:17 UTC |
 
 Each env in [`wrangler.jsonc`](./wrangler.jsonc) is one registry deployment, keyed by its deployment label, with its own wallet and RPC credentials. This tree supports only the deployments it has envs for. A new registry deployment replaces its predecessor's env ([`RELEASING.md`](./RELEASING.md)); the predecessor's Worker keeps running what it was last deployed with until it is deleted, and `wrangler.jsonc` lists those Workers and the commits they were deployed from. Keepers may share one Telegram group; every alert names its deployment, chain and registry.
 
@@ -52,7 +53,7 @@ Declared in `secrets.required`, so `wrangler deploy` refuses to ship a deploymen
 
 Variables, in `wrangler.jsonc` per env: `DEPLOYMENT_NAME`, `CHAIN_ID`, `REGISTRY_ADDRESS`, `NOTIFY_WARNINGS`, `MIN_BALANCE_WEI` (0 disables the warning), and the cycle limits `MAX_VOLUMES_PER_CYCLE`, `CYCLE_TIMEOUT_MS`, `RECEIPT_TIMEOUT_MS`, `CONFIRMATIONS`. Not set by any deployment, but accepted: `DRY_RUN`, `VOLUME_IDS` (maintain only these), `PAGE_SIZE`.
 
-**A run must fit inside its cron interval**, so two runs never share the wallet at once: 5 s of RPC probing, plus `CYCLE_TIMEOUT_MS` (no new transaction starts after it), plus `RECEIPT_TIMEOUT_MS` for the last one, plus 5 s of slack. `test/config.test.ts` holds each env to that, and to the 15-minute Cron Trigger limit. On Sepolia that is up to 7 minutes of new transactions, roughly 35 at 12 s blocks, and up to 2 minutes for each receipt. Transactions are sent one at a time, each with up to 8 volumes, so a run reaches roughly `8 × CYCLE_TIMEOUT_MS / block time` volumes, capped at 30 by `MAX_VOLUMES_PER_CYCLE`. The rest are deferred, with a warning, and each run starts at a different point in the list so the same volumes are not deferred every time. If the active set outgrows that, raise the budget.
+**A run must fit inside its cron interval**, so two runs never share the wallet at once: 5 s of RPC probing, plus `CYCLE_TIMEOUT_MS` (no new transaction starts after it), plus `RECEIPT_TIMEOUT_MS` for the last one, plus 5 s of slack. `test/config.test.ts` holds each env to that, and to the 15-minute Cron Trigger limit. Transactions are sent one at a time, each with up to 8 volumes, so a run reaches roughly `8 × CYCLE_TIMEOUT_MS / block time` volumes, capped by `MAX_VOLUMES_PER_CYCLE`; each env's values and their reasons are in `wrangler.jsonc`. The rest are deferred, with a warning, and each run starts at a different point in the list so the same volumes are not deferred every time. If the active set outgrows that, raise the budget.
 
 Every RPC request counts against the platform's per-invocation subrequest cap: 50 on Workers Free, 10,000 on Workers Paid. A run spends about 20 on fixed work (probing each endpoint twice, enumeration, nonce and fees once per cycle, the balance check, the alert), then several per transaction: its gas estimate (one more each time a batch over 4M is cut down), its send, and the receipt wait. On Workers Free, when each volume took its own transaction, runs reached about 3 volumes, whatever `CYCLE_TIMEOUT_MS` allowed.
 
@@ -73,7 +74,7 @@ A new deployment's Worker is set up by [`RELEASING.md`](./RELEASING.md): `script
    pnpm install
    pnpm test           # includes whole scheduled runs against mock-chain
    pnpm typecheck
-   pnpm check:deploy   # wrangler deploy --dry-run
+   pnpm check:deploy   # wrangler deploy --dry-run, every env
    ```
 
    If you changed `wrangler.jsonc`, run `pnpm types` and commit the regenerated `worker-configuration.d.ts` (CI fails if stale).
@@ -128,16 +129,16 @@ Notes:
 pnpm install
 pnpm test           # includes whole scheduled runs against a mock chain
 pnpm typecheck
-pnpm check:deploy   # bundles the env, as CI does
+pnpm check:deploy   # bundles every env, as CI does
 ```
 
 After changing `wrangler.jsonc`, run `pnpm types` and commit `worker-configuration.d.ts`; CI fails if it is stale.
 
-To run it locally against a real chain, put the four secrets in `.dev.vars` (see `.dev.vars.example`), then:
+To run it locally against a real chain, put the four secrets in `.dev.vars.<env>` (see `.dev.vars.example`), then:
 
 ```bash
-pnpm dev --var DRY_RUN:true          # wrangler dev --env sepolia-v2-rc4
+pnpm dev --env gnosis-v2 --var DRY_RUN:true
 curl "localhost:8787/cdn-cgi/local/scheduled?format=json"
 ```
 
-`DRY_RUN` estimates each batch and sends nothing — the safe way to check a new deployment's RPC and registry. Only `secrets.required` names are read from `.dev.vars`; override anything else with `--var NAME:value`.
+`DRY_RUN` estimates each batch and sends nothing — the safe way to check a new deployment's RPC and registry. Only `secrets.required` names are read from `.dev.vars.<env>`; override anything else with `--var NAME:value`.

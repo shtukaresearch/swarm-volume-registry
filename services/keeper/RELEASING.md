@@ -14,12 +14,12 @@ LABEL=<network>-<release>    # sepolia-v2-rc4
 
 ## C1. Switch the keeper to the release
 
-In `wrangler.jsonc`, replace the env with one keyed by the new label:
+In `wrangler.jsonc`, replace the network's current env, if it has one, with one keyed by the new label:
 
 - `name` and `DEPLOYMENT_NAME` are both `keeper-cloudflare-$LABEL`;
 - `CHAIN_ID` and `REGISTRY_ADDRESS` are the deployment record's.
 
-Add the outgoing Worker, its release and the commit it was last deployed from to the list of retired Workers at the top of the file: that commit is where to redeploy it from, if it ever has to be. Each Worker version's message is the commit it was deployed from (`pnpm exec wrangler deployments list --name <worker>`). In `package.json`, point `dev` and `check:deploy` at the new env.
+Add the outgoing Worker, if any, its release and the commit it was last deployed from to the list of retired Workers at the top of the file: that commit is where to redeploy it from, if it ever has to be. Each Worker version's message is the commit it was deployed from (`pnpm exec wrangler deployments list --name <worker>`).
 
 Then bring the keeper's code up to the release. Diff the contract against the previous release tag (`git diff <previous-tag> <tag> -- contracts/src`), and change whatever the keeper needs: the hand-written ABI in `src/keeper/abi.ts`, and anything that depends on how the contract behaves, such as what a revert or an event means. `test/config.test.ts` fails until the env names a committed deployment record and the ABI matches that record's. It holds every env to the same code, so if the change leaves another network's env, such as mainnet's, out of step with its own record, remove that env too and list its Worker as retired. Its Worker keeps running what it was last deployed with, and CI no longer redeploys it until a release for that network brings it back in step. Regenerate the binding types and check everything:
 

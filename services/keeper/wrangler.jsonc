@@ -94,9 +94,11 @@
     // several missed runs. Daily, a deferred volume waits a whole day, so the
     // cap is set to reach the whole active set: 200 volumes is 25 batches, a
     // few minutes at 5 s blocks, inside a 10 min CYCLE_TIMEOUT_MS. Each
-    // receipt gets 1 min, 12 blocks. The wallet pays only xDAI gas: at 2 gwei
-    // a full 200-volume run (25 × 4M gas) costs at most ~0.2 xDAI, so a
-    // warning below 1 xDAI comes several worst-case runs before it runs dry.
+    // receipt gets 1 min, 12 blocks. The wallet pays only xDAI gas. Gnosis
+    // top-ups have confirmed at tens of wei to ~0.025 gwei (December 2026), at
+    // which a full 200-volume run (25 × 4M gas) costs ~0.0025 xDAI; even at
+    // 1 gwei it is 0.1 xDAI. A warning below 0.1 xDAI leaves ~40 daily full
+    // runs at those fees, and at least one at 1 gwei.
     "gnosis-v2": {
       "name": "keeper-cloudflare-gnosis-v2",
       "vars": {
@@ -104,7 +106,7 @@
         "CHAIN_ID": "100",
         "REGISTRY_ADDRESS": "0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef",
         "NOTIFY_WARNINGS": "true",
-        "MIN_BALANCE_WEI": "1000000000000000000",
+        "MIN_BALANCE_WEI": "100000000000000000",
         "MAX_VOLUMES_PER_CYCLE": "200",
         "CYCLE_TIMEOUT_MS": "600000",
         "RECEIPT_TIMEOUT_MS": "60000",

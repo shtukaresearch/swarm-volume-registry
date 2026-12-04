@@ -5,8 +5,11 @@
 # deployments on the same chain. VolumeRegistry addresses are recorded only
 # after deployment, in docs/usage.md and the Foundry broadcast records.
 # deployment_network selects the discovery-manifest directory. The verifier
-# fields configure script/verify_deployment.py; secrets and RPC URLs come from
-# the environment and are never stored here.
+# fields configure script/verify_deployment.py; verifier_api_key_env names the
+# environment variable holding the explorer API key. Secrets and RPC URLs come
+# from the environment and are never stored here. Gnosis verification uses
+# Blockscout's keyed PRO API; gnosis.blockscout.com redirects to gnosisscan.io,
+# whose own API is behind a Cloudflare challenge (checked 2026-12-04).
 # These values originated in docs/usage.md. On 2026-08-21, each live
 # PostageStamp returned the configured BZZ address and grace_blocks value from
 # bzzToken() and minimumValidityBlocks(), respectively.
@@ -22,8 +25,9 @@ grace_blocks = 17280
 bzz_permit_expiry = true
 deployment_network = "gnosis"
 verifier = "blockscout"
-verifier_url = "https://gnosis.blockscout.com/api/"
-explorer_url = "https://gnosis.blockscout.com/address/{address}"
+verifier_url = "https://api.blockscout.com/v2/api?chain_id=100"
+verifier_api_key_env = "BLOCKSCOUT_API_KEY"
+explorer_url = "https://gnosisscan.io/address/{address}"
 
 # Seven-day runway (120960 blocks at 5-second blocks), the Gnosis v2 value
 # (DESIGN §10.1). Same PostageStamp as gnosis-postage-v0.9.4.
@@ -35,8 +39,9 @@ grace_blocks = 120960
 bzz_permit_expiry = true
 deployment_network = "gnosis"
 verifier = "blockscout"
-verifier_url = "https://gnosis.blockscout.com/api/"
-explorer_url = "https://gnosis.blockscout.com/address/{address}"
+verifier_url = "https://api.blockscout.com/v2/api?chain_id=100"
+verifier_api_key_env = "BLOCKSCOUT_API_KEY"
+explorer_url = "https://gnosisscan.io/address/{address}"
 
 [profiles."sepolia-postage-v0.9.4"]
 chain_id = 11155111

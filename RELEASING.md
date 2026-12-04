@@ -36,8 +36,8 @@ Run commands in this part from `contracts/` unless stated otherwise.
 - Foundry 1.7.1 or newer.
 - An RPC URL for the target chain.
 - A funded deployment account in Foundry's encrypted keystore.
-- An Etherscan API key when releasing to Sepolia. Gnosis Blockscout's instance API
-  does not require a key.
+- An explorer API key for source verification: an Etherscan key for Sepolia, a
+  Blockscout PRO API key for Gnosis (free from <https://dev.blockscout.com>).
 - Initialised Git submodules and a clean release worktree.
 
 Import the deployment account once if necessary:
@@ -178,11 +178,11 @@ Verification recompiles the contract and asks the explorer to match that output 
 deployed bytecode. Run it from the same release commit, with the same `foundry.toml`
 settings used for deployment.
 
-`script/verify_deployment.py` reads the chain, constructor arguments, verifier and
-explorer URL from the selected profile. It reads the deployed address from
+`script/verify_deployment.py` reads the chain, constructor arguments, verifier, API key
+variable and explorer URL from the selected profile. It reads the deployed address from
 `deployments/<network>/VolumeRegistry-<version>.json`, checks that the record matches the
-profile and release name, ABI-encodes the constructor arguments and waits for the
-explorer's final result.
+profile and release name, ABI-encodes the constructor arguments, passes forge the key
+from the named variable and waits for the explorer's final result.
 
 #### Sepolia: Etherscan
 
@@ -202,18 +202,19 @@ https://sepolia.etherscan.io/address/<VolumeRegistry-address>#code
 
 #### Gnosis: Blockscout
 
-Set a Gnosis RPC URL and run the Gnosis profile. The Blockscout instance API does not
-require an API key:
+Set a Gnosis RPC URL and Blockscout PRO API key without committing either value, then
+run:
 
 ```sh
 export RPC_URL="https://rpc.gnosischain.com"
+export BLOCKSCOUT_API_KEY="<your-blockscout-pro-api-key>"
 python3 script/verify_deployment.py gnosis-postage-v0.9.4-7d --version v2
 ```
 
-Confirm that the Gnosis Blockscout contract page shows the verified source at:
+Confirm that the Blockscout contract page shows the verified source at:
 
 ```text
-https://gnosis.blockscout.com/address/<VolumeRegistry-address>
+https://gnosisscan.io/address/<VolumeRegistry-address>
 ```
 
 The script is safe to rerun if submission or polling is interrupted. Do not mark the

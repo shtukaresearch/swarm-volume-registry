@@ -21,8 +21,8 @@
   // Workers Logs and Traces. Every run emits one structured JSON line — the same
   // report the Telegram alert is rendered from — at the level matching its
   // status: log / warn / error. Traces capture the RPC and Telegram fetches
-  // each run makes. Both sample everything: at most one run every ten minutes, volume is
-  // not a concern.
+  // each run makes. Both sample everything: at most one run every ten minutes
+  // per Worker, volume is not a concern.
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
@@ -86,6 +86,36 @@
         { "tag": "v1", "new_sqlite_classes": ["PreferenceStore"] },
         { "tag": "v2", "deleted_classes": ["PreferenceStore"] }
       ]
+    },
+
+    // Gnosis Chain — registry v2, graceBlocks = 120960 (~7 days at 5 s blocks).
+    // Once a day, at 09:17 UTC: off the hour, and a failure alert lands in
+    // European and Asian working hours. ~7 days of runway leaves room for
+    // several missed runs. Daily, a deferred volume waits a whole day, so the
+    // cap is set to reach the whole active set: 200 volumes is 25 batches, a
+    // few minutes at 5 s blocks, inside a 10 min CYCLE_TIMEOUT_MS. Each
+    // receipt gets 1 min, 12 blocks. The wallet pays only xDAI gas. Gnosis
+    // top-ups have confirmed at tens of wei to ~0.025 gwei (December 2026), at
+    // which a full 200-volume run (25 × 4M gas) costs ~0.0025 xDAI; even at
+    // 1 gwei it is 0.1 xDAI. A warning below 0.1 xDAI leaves ~40 daily full
+    // runs at those fees, and at least one at 1 gwei.
+    "gnosis-v2": {
+      "name": "keeper-cloudflare-gnosis-v2",
+      "vars": {
+        "DEPLOYMENT_NAME": "keeper-cloudflare-gnosis-v2",
+        "CHAIN_ID": "100",
+        "REGISTRY_ADDRESS": "0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef",
+        "NOTIFY_WARNINGS": "true",
+        "MIN_BALANCE_WEI": "100000000000000000",
+        "MAX_VOLUMES_PER_CYCLE": "200",
+        "CYCLE_TIMEOUT_MS": "600000",
+        "RECEIPT_TIMEOUT_MS": "60000",
+        "CONFIRMATIONS": "1"
+      },
+      "secrets": {
+        "required": ["PRIVATE_KEY", "RPC_URL", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"]
+      },
+      "triggers": { "crons": ["17 9 * * *"] }
     }
   }
 }

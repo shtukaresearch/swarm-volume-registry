@@ -1,4 +1,4 @@
-# Keeper Worker CI. Installs, typechecks, tests, and bundles the deployment
+# Keeper Worker CI. Installs, typechecks, tests, and bundles every deployment
 # with `wrangler deploy --dry-run`; tests the wallet script.
 #
 # It never runs a keeper cycle: Cloudflare Cron Triggers are the only
@@ -54,7 +54,7 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Bundle the deployment
+      - name: Bundle every deployment
         run: pnpm check:deploy
 
       - name: Wallet script tests

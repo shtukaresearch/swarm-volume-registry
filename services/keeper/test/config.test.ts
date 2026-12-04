@@ -232,6 +232,7 @@ function cronIntervalSeconds(expr: string): number {
   if (hour === "*" && minute === "*") return 60;
   if (hour === "*" && /^\*\/\d+$/.test(minute!)) return Number(minute!.slice(2)) * 60;
   if (hour === "*" && /^\d+$/.test(minute!)) return 3600;
+  if (/^\d+$/.test(hour!) && /^\d+$/.test(minute!)) return 86_400;
   throw new Error(`unsupported cron: ${expr} — teach cronIntervalSeconds about it`);
 }
 

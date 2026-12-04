@@ -11,6 +11,7 @@ The `VolumeRegistry` contract creates and wraps postage batches in an on-chain *
 
 | Chain | Release | `VolumeRegistry` | `graceBlocks` |
 |---|---|---|---|
+| Gnosis (chain 100) | `v2` | `0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef` | `120960` (≈ 7 d at 5-second blocks) |
 | Gnosis (chain 100) | `v1` | `0x9639ae4c7a8fa9efe585738d516a3915ddd02aad` | `17280` (≈ 24 h at 5-second blocks) |
 | Sepolia (chain 11155111) | `v2-rc4` | `0xe491308994af391a32191a8c380ca818dad332a4` | `300` (≈ 1 h at 12-second blocks) |
 

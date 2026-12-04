@@ -98,6 +98,8 @@ A separate audit fork witness successfully exercised creation, import, topup, sa
 
 **Witnesses:** `test_audit_postageHasNoPriceOracleGetter` in [AuditRegression.t.sol](#appendix-a-local-audit-witnesses), and [AuditMainnet.t.sol](#appendix-b-mainnet-fork-witness).
 
+> Addressed 2026-12-04 by Andrew W. Macpherson and chrishobcroft with Claude Opus 5.5 in commit `6b707677` (#62): [ForkRegistry.t.sol](../contracts/test/fork/ForkRegistry.t.sol) no longer calls `priceOracle()`. Tests report SKIPPED when no fork is configured, and `setUp` fails when `FORK_POSTAGE_STAMP` has no code or when `FORK_REQUIRED=true` and it is unset. The suite passes on a Gnosis fork with `graceBlocks = 120960` and `bzzPermitExpiry = true`.
+
 ### AUD-04 — Spending invariants trust the events they should independently validate
 
 **Severity:** Low assurance gap; not a demonstrated contract exploit

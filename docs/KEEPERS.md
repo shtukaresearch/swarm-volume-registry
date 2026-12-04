@@ -73,10 +73,13 @@ Process every configured volume even if an earlier one fails, but report the run
 
 The gas `trigger` uses depends on the state when it executes:
 
-| Path | Gas, measured on Sepolia `v2-rc4` |
-|---|---|
-| Nothing due, skipped, or retired | ≈ 22–50k |
-| Topped up | ≈ 400–850k, mostly `PostageStamp.topUp` |
+| Path | Gnosis Chain | Sepolia `v2-rc4` |
+|---|---|---|
+| Nothing due, skipped, or retired | not yet measured | ≈ 22–50k |
+| Topped up, single `trigger` | ≈ 320–710k | ≈ 400–850k |
+| Topped up, per volume in a batched `trigger` | ≈ 190–230k | ≈ 375–410k |
+
+Top-ups cost mostly `PostageStamp.topUp`. The Gnosis figures are observed v1 top-ups through the same `PostageStamp` (December 2026); v2 adds a few thousand gas of balance, allowance and permit-expiry reads per top-up. Sepolia charges EIP-8037 state gas, which Gnosis does not, so the same call costs more there.
 
 An estimate taken while a batch is at target, for example in the block right after a top-up or right after another keeper's trigger, measures the cheap path. Every block drains the batch, so by the time the transaction executes there may be a deficit. A transaction sent with that estimate as its gas limit then takes the top-up path and reverts out of gas. We ran into this while testing the examples in [Usage](./usage.md): a trigger sent one block after its volume was created failed this way.
 

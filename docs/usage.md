@@ -1,13 +1,12 @@
 # Swarm Volume Registry — Usage
 
-An integration reference for the deployed `VolumeRegistry` contract, release `v2-rc4`. It is written for software agents that integrate with the registry on someone's behalf, and for people driving it from scripts. Examples are given for `cast` (Foundry), web3.py, viem and ethers. This page covers the contract's public behavior. Further design documentation, including the architecture, invariants and the reasoning behind them, is in the [GitHub repository](https://github.com/shtukaresearch/swarm-volume-registry).
+An integration reference for the deployed `VolumeRegistry` contract, release `v2`. It is written for software agents that integrate with the registry on someone's behalf, and for people driving it from scripts. Examples are given for `cast` (Foundry), web3.py, viem and ethers. This page covers the contract's public behavior. Further design documentation, including the architecture, invariants and the reasoning behind them, is in the [GitHub repository](https://github.com/shtukaresearch/swarm-volume-registry).
 
-> [!WARNING]
-> **Testnet only.** `v2-rc4` is a release candidate deployed on Sepolia (chain ID
-> 11155111). There is no v2 deployment on Gnosis Chain or any other mainnet yet. Sepolia
-> BZZ has no value, and a release candidate can be superseded by a new deployment at a
-> new address at any time. Deployed contracts are immutable: a fix ships as a new
-> address, not as an upgrade. Do not build anything that holds value on this deployment.
+> [!NOTE]
+> Release `v2` is deployed on Gnosis Chain (chain ID 100). Deployed contracts are
+> immutable: a fix ships as a new address, not as an upgrade. For testing, release
+> candidate `v2-rc4`, with the same contract source, is deployed on the Sepolia testnet
+> ([§2](#2-contract-addresses)). The examples use Gnosis Chain.
 
 ## Contents
 
@@ -40,8 +39,8 @@ The quickest way to get a volume that the registry keeps funded. One key acts as
 
 You need:
 
-- a Sepolia RPC endpoint;
-- a key holding a little Sepolia ETH for gas and some sBZZ for storage ([§17](#17-testnet-tokens)). The smallest volume, depth 17, cost under 0.001 sBZZ up front at the time of writing.
+- a Gnosis Chain RPC endpoint;
+- a key holding a little xDAI for gas and some Gnosis Chain BZZ for storage ([§2](#2-contract-addresses)). The smallest volume, depth 17, cost about 0.34 BZZ up front at the time of writing. To test on Sepolia instead, see [§17](#17-testnet-tokens).
 
 It takes four transactions:
 
@@ -54,7 +53,7 @@ It takes four transactions:
 
 The remaining examples assume the setup below. Environment variables:
 
-- `RPC_URL`: a Sepolia JSON-RPC endpoint. Use your own provider for writes and for log queries; public endpoints are often rate-limited or prune log history.
+- `RPC_URL`: a Gnosis Chain JSON-RPC endpoint. Use your own provider for writes and for log queries; public endpoints are often rate-limited or prune log history.
 - A signing key. For `cast`, a keystore account. For the others, `PRIVATE_KEY`, 0x-prefixed. Never put a funded mainnet key in an environment variable.
 
 <!-- tabs -->
@@ -66,12 +65,12 @@ cast wallet import owner --interactive
 
 export ETH_RPC_URL=https://...                 # cast reads this
 export ETH_KEYSTORE_ACCOUNT=owner              # cast signs with this keystore account
-export REGISTRY=0xe491308994af391a32191a8c380ca818dad332a4
+export REGISTRY=0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef
 export POSTAGE=$(cast call $REGISTRY "postage()(address)")
 export BZZ=$(cast call $REGISTRY "bzz()(address)")
 export YOU=$(cast wallet address)
 
-test "$(cast chain-id)" = 11155111 || echo "not Sepolia"
+test "$(cast chain-id)" = 100 || echo "not Gnosis Chain"
 ```
 
 **web3.py**
@@ -86,10 +85,10 @@ from eth_abi import encode
 from web3 import Web3
 from web3.logs import DISCARD
 
-REGISTRY = Web3.to_checksum_address("0xe491308994af391a32191a8c380ca818dad332a4")
+REGISTRY = Web3.to_checksum_address("0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef")
 RECORD_URL = (
     "https://raw.githubusercontent.com/shtukaresearch/swarm-volume-registry/"
-    "v2-rc4/contracts/deployments/sepolia/VolumeRegistry-v2-rc4.json"
+    "v2/contracts/deployments/gnosis/VolumeRegistry-v2.json"
 )
 ERC20_ABI = [
     {"type": "function", "name": "approve", "stateMutability": "nonpayable",
@@ -107,7 +106,7 @@ POSTAGE_ABI = [
 ]
 
 w3 = Web3(Web3.HTTPProvider(os.environ["RPC_URL"]))
-assert w3.eth.chain_id == 11155111, "not Sepolia"
+assert w3.eth.chain_id == 100, "not Gnosis Chain"
 
 with urllib.request.urlopen(RECORD_URL) as r:
     registry = w3.eth.contract(address=REGISTRY, abi=json.load(r)["abi"])
@@ -138,20 +137,20 @@ import {
   createPublicClient, createWalletClient, http, erc20Abi, parseAbi,
   parseEventLogs, keccak256, encodeAbiParameters,
 } from "viem";
-import { sepolia } from "viem/chains";
+import { gnosis } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 
-const REGISTRY = "0xe491308994af391a32191a8c380ca818dad332a4";
+const REGISTRY = "0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef";
 const RECORD_URL =
   "https://raw.githubusercontent.com/shtukaresearch/swarm-volume-registry/" +
-  "v2-rc4/contracts/deployments/sepolia/VolumeRegistry-v2-rc4.json";
+  "v2/contracts/deployments/gnosis/VolumeRegistry-v2.json";
 
 // In TypeScript, paste the ABI into the source with `as const` instead, to get typed calls.
 const { abi } = await (await fetch(RECORD_URL)).json();
 const account = privateKeyToAccount(process.env.PRIVATE_KEY);
 const transport = http(process.env.RPC_URL);
-const client = createPublicClient({ chain: sepolia, transport });
-const wallet = createWalletClient({ account, chain: sepolia, transport });
+const client = createPublicClient({ chain: gnosis, transport });
+const wallet = createWalletClient({ account, chain: gnosis, transport });
 
 const registry = { address: REGISTRY, abi };
 const bzz = {
@@ -181,13 +180,13 @@ async function send(contract, functionName, args = []) {
 // npm i ethers   (tested with ethers 6.17; Node ESM, e.g. a .mjs file)
 import { Contract, JsonRpcProvider, Wallet, AbiCoder, keccak256 } from "ethers";
 
-const REGISTRY = "0xe491308994af391a32191a8c380ca818dad332a4";
+const REGISTRY = "0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef";
 const RECORD_URL =
   "https://raw.githubusercontent.com/shtukaresearch/swarm-volume-registry/" +
-  "v2-rc4/contracts/deployments/sepolia/VolumeRegistry-v2-rc4.json";
+  "v2/contracts/deployments/gnosis/VolumeRegistry-v2.json";
 
 const { abi } = await (await fetch(RECORD_URL)).json();
-const provider = new JsonRpcProvider(process.env.RPC_URL, 11155111, { staticNetwork: true });
+const provider = new JsonRpcProvider(process.env.RPC_URL, 100, { staticNetwork: true });
 const signer = new Wallet(process.env.PRIVATE_KEY, provider);
 const registry = new Contract(REGISTRY, abi, signer);
 const bzz = new Contract(await registry.bzz(), [
@@ -306,7 +305,7 @@ const { volumeId, batchId } = created.args;
 Parameters for `createVolume` on this deployment:
 
 - `depth`: the batch holds `2^depth` chunks. Choose it from [§16](#16-cost-estimation). It must exceed `bucketDepth`, so the minimum is 17.
-- `bucketDepth`: `16`, Postage's `minimumBucketDepth()` on Sepolia.
+- `bucketDepth`: `16`, Postage's `minimumBucketDepth()` on both deployments.
 - `ttlExpiry`: a unix timestamp after which the volume retires, or `0` for none.
 - `immutableBatch`: `false` overwrites the oldest chunks when the batch is full; `true` rejects new uploads when full.
 
@@ -320,31 +319,42 @@ You now have a volume. Its `volumeId` identifies it to the registry; its `batchI
 
 ## 2. Contract addresses
 
-### Sepolia testnet (chain ID 11155111), release `v2-rc4`
+### Gnosis Chain (chain ID 100), release `v2`
 
 | | |
 |---|---|
-| `VolumeRegistry` | `0xe491308994af391a32191a8c380ca818dad332a4` |
+| `VolumeRegistry` | [`0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef`](https://gnosisscan.io/address/0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef) |
+| `PostageStamp` | `0x45a1502382541Cd610CC9068e88727426b696293` |
+| BZZ | `0xdBF3Ea6F5beE45c02255B2c26a16F300502F68da` |
+| `PriceOracle` | `0x47EeF336e7fE5bED98499A4696bce8f28c1B0a8b` |
+| `graceBlocks` | `120960` (≈ 7 d at 5-second blocks) |
+| First block, for log queries | `49610144` |
+
+### Sepolia testnet (chain ID 11155111), release `v2-rc4`
+
+The same contract source as `v2`, for testing. Its short `graceBlocks` lets top-up and expiry cycles be observed on a testnet timescale. Test tokens are covered in [§17](#17-testnet-tokens).
+
+| | |
+|---|---|
+| `VolumeRegistry` | [`0xe491308994af391a32191a8c380ca818dad332a4`](https://sepolia.etherscan.io/address/0xe491308994af391a32191a8c380ca818dad332a4) |
 | `PostageStamp` | `0xcdfdC3752caaA826fE62531E0000C40546eC56A6` |
 | BZZ (Sepolia test token, "sBZZ") | `0x543dDb01Ba47acB11de34891cD86B675F04840db` |
 | `PriceOracle` | `0x95Dc18380e92C13E4F8a4e94C99FB1b97250174B` |
 | `graceBlocks` | `300` (≈ 1 h at 12-second blocks) |
 | First block, for log queries | `12052651` |
 
-The short `graceBlocks` lets top-up and expiry cycles be observed on a testnet timescale.
-
-**Superseded releases.** `v2-rc1`, `v2-rc2` and `v2-rc3` are earlier Sepolia deployments and are no longer maintained. An earlier v1 registry exists on Gnosis Chain. It has different semantics, including unilateral ownership transfer, and is not covered by this documentation. Do not use any of them for new work. [`contracts/deployments/sepolia/VolumeRegistry.json`](../contracts/deployments/sepolia/VolumeRegistry.json) always names the current Sepolia release.
+**Superseded releases.** The v1 registry on Gnosis Chain (`0x9639ae4c7a8fa9efe585738d516a3915ddd02aad`) has different semantics, including unilateral ownership transfer, and is not covered by this documentation. `v2-rc1`, `v2-rc2` and `v2-rc3` are earlier Sepolia deployments and are no longer maintained. Do not use any of them for new work. `contracts/deployments/<network>/VolumeRegistry.json` always names the current release on that network: [`gnosis`](../contracts/deployments/gnosis/VolumeRegistry.json), [`sepolia`](../contracts/deployments/sepolia/VolumeRegistry.json).
 
 ### ABI and Solidity interfaces
 
 The `abi` field of the release's deployment record is the complete ABI. Pin it to the release tag:
 
 ```sh
-curl -s https://raw.githubusercontent.com/shtukaresearch/swarm-volume-registry/v2-rc4/contracts/deployments/sepolia/VolumeRegistry-v2-rc4.json \
+curl -s https://raw.githubusercontent.com/shtukaresearch/swarm-volume-registry/v2/contracts/deployments/gnosis/VolumeRegistry-v2.json \
   | jq .abi > VolumeRegistry.abi.json
 ```
 
-The public surface is also declared per actor as Solidity interfaces in [`contracts/src/interfaces/`](https://github.com/shtukaresearch/swarm-volume-registry/tree/v2-rc4/contracts/src/interfaces):
+The public surface is also declared per actor as Solidity interfaces in [`contracts/src/interfaces/`](https://github.com/shtukaresearch/swarm-volume-registry/tree/v2/contracts/src/interfaces):
 
 | Interface | Contents |
 |---|---|
@@ -357,7 +367,7 @@ The public surface is also declared per actor as Solidity interfaces in [`contra
 The actor interfaces contain write functions only; pair one with `IVolumeRegistryViews`. Each function's NatSpec states its preconditions, errors and events. To use them from a contract in a Foundry project:
 
 ```sh
-forge install shtukaresearch/swarm-volume-registry@v2-rc4
+forge install shtukaresearch/swarm-volume-registry@v2
 echo 'swarm-volume-registry/=lib/swarm-volume-registry/contracts/src/' >> remappings.txt
 ```
 
@@ -368,7 +378,7 @@ pragma solidity ^0.8.19;
 import {IVolumeRegistryViews} from "swarm-volume-registry/interfaces/IVolumeRegistryViews.sol";
 
 contract VolumeCheck {
-    address constant REGISTRY = 0xE491308994aF391a32191A8c380ca818dad332A4;
+    address constant REGISTRY = 0x27B4D5FB2A10A70883941D49c43Cfb6Ce0a06EEf;
 
     function isActive(bytes32 volumeId) external view returns (bool) {
         return IVolumeRegistryViews(REGISTRY).getVolume(volumeId).status
@@ -545,7 +555,7 @@ const page = await registry.getActiveVolumes(0, 100);
 ```
 <!-- /tabs -->
 
-Past events need an RPC endpoint that serves `eth_getLogs` back to block `12052651`. Both creating events index `volumeId`, `owner` and `batchId`, so you can filter on any of them.
+Past events need an RPC endpoint that serves `eth_getLogs` back to the deployment's first block ([§2](#2-contract-addresses)). Both creating events index `volumeId`, `owner` and `batchId`, so you can filter on any of them.
 
 ### Predicting the next volume ID
 
@@ -585,7 +595,7 @@ const nextVolumeId = keccak256(AbiCoder.defaultAbiCoder().encode(["address", "ui
 
 Top-ups happen only when someone calls `trigger(volumeId)`. Anyone can call it for any volume and pays only gas; the BZZ comes from the volume's payer. Calling it when nothing is due changes nothing.
 
-The maintainers run an altruistic keeper against the current Sepolia release on a best-effort basis. Do not rely on it for anything you care about: run a keeper yourself or arrange for one you trust. [Running a keeper](./KEEPERS.md) covers the keeper interface, scheduling, gas and monitoring.
+The maintainers run an altruistic keeper against the Sepolia `v2-rc4` deployment on a best-effort basis. Do not rely on it for anything you care about: run a keeper yourself or arrange for one you trust. [Running a keeper](./KEEPERS.md) covers the keeper interface, scheduling, gas and monitoring.
 
 To top up a volume by hand:
 
@@ -764,7 +774,7 @@ Value 0 is never emitted for either reason enum.
 | `NotDesignated()` | `0x69f3dfcd` | `confirmAuth` | Caller is not `designated(owner)` |
 | `NotAuthorizedToRevoke()` | `0xb4a8529c` | `revoke` | Caller is neither the owner nor its payer |
 
-`createVolume` does not precheck the payer. If the payer's balance or allowance is short, it reverts with the token's error, such as `ERC20: insufficient allowance` on Sepolia BZZ. Postage's own errors, such as a paused contract, propagate unchanged.
+`createVolume` does not precheck the payer. If the payer's balance or allowance is short, it reverts with the token's error: Gnosis BZZ reverts without a reason string, Sepolia BZZ with `ERC20: insufficient allowance`. Postage's own errors, such as a paused contract, propagate unchanged.
 
 Decoding: viem names the error as `error.cause.data.errorName`; ethers as `error.revert.name`; web3.py raises `ContractCustomError` with the selector in `.data`; `cast` prints `custom error 0x…`. Look the selector up in the table above.
 
@@ -821,11 +831,11 @@ v2 has no ownership transfer, so no one can attach a volume to your account or m
 
 If a volume was last created, imported or topped up at block `t0`, its batch survives at least `f × graceBlocks` blocks after `t0` even if nobody triggers it again. The bound holds under the fastest price rise Swarm's `PriceOracle` permits.
 
-For this deployment (`graceBlocks = 300`): `f ≈ 0.9992`, so at least ≈ 299.8 blocks, about 60 minutes at 12-second blocks. Under flat or falling prices the runway is at least the full `graceBlocks`. A volume created with `registerVolume` has no guarantee until its first successful top-up.
+On Gnosis `v2` (`graceBlocks = 120960`): `f ≈ 0.7736`, so at least ≈ 93576 blocks, about 5.42 days at 5-second blocks. On Sepolia `v2-rc4` (`graceBlocks = 300`): `f ≈ 0.9992`, so at least ≈ 299.8 blocks, about 60 minutes at 12-second blocks. Under flat or falling prices the runway is at least the full `graceBlocks`. A volume created with `registerVolume` has no guarantee until its first successful top-up.
 
 The bound assumes the PriceOracle's rate-limited path. An account with `PRICE_ORACLE_ROLE` can set the price directly. A paused Postage blocks top-ups while batches keep draining. If Postage's administrator raises `minimumValidityBlocks` above this deployment's `graceBlocks`, top-ups revert until users move to a compatible deployment.
 
-Wall-clock time is not guaranteed: Sepolia block times vary. Trigger well inside the runway ([Running a keeper](./KEEPERS.md#scheduling)).
+Wall-clock time is not guaranteed: block times vary. Trigger well inside the runway ([Running a keeper](./KEEPERS.md#scheduling)).
 
 ## 16. Cost estimation
 
@@ -855,19 +865,19 @@ Pick the smallest depth whose effective volume exceeds your payload. To store 1 
 
 ```sh
 cast call $POSTAGE "lastPrice()(uint64)"
-cast call $REGISTRY "graceBlocks()(uint64)"     # 300
+cast call $REGISTRY "graceBlocks()(uint64)"     # 120960 on Gnosis
 ```
 
-Formulas, in PLUR (10⁻¹⁶ BZZ). Sepolia has about 7200 blocks per day.
+Formulas, in PLUR (10⁻¹⁶ BZZ). Gnosis Chain has about 17280 blocks per day.
 
 - **Initial charge** (`createVolume`): `lastPrice × graceBlocks × 2^depth`
-- **Drain rate:** `lastPrice × 2^depth` per block, so `lastPrice × 2^depth × 7200` per day
+- **Drain rate:** `lastPrice × 2^depth` per block, so `lastPrice × 2^depth × 17280` per day
 - **Each top-up:** only what drained since the last one; at most the initial charge
 
 **Size the allowance** for N days with a margin for price rises:
 
 ```
-allowance ≥ initial charge + lastPrice × 2^depth × 7200 × N × 2
+allowance ≥ initial charge + lastPrice × 2^depth × 17280 × N × 2
 ```
 
 A larger allowance means fewer re-approvals; a smaller one limits what a compromised owner key can spend. When the allowance runs out, triggers skip with `PaymentFailed` and the volume coasts on its remaining balance, about one `graceBlocks` runway.
@@ -885,8 +895,8 @@ The token at `0x543dDb01…40db` is the BZZ that Sepolia's `PostageStamp` accept
 
 The registry only keeps the batch alive. Uploading goes through a Bee node whose key is the volume's chunk signer.
 
-1. **Run a Bee node on the Sepolia testnet.** A light node is enough. See the [Bee documentation](https://docs.ethswarm.org/docs/bee/installation) for testnet configuration and a Sepolia RPC endpoint.
-2. **Fund the node with Sepolia ETH only.** It needs gas for its own transactions. It does not need BZZ for storage: the payer funds the batch through the registry.
+1. **Run a Bee node on the network of your volume**: Gnosis Chain mainnet, or the Sepolia testnet. A light node is enough. See the [Bee documentation](https://docs.ethswarm.org/docs/bee/installation) for configuration and the RPC endpoint.
+2. **Fund the node with the gas token only**: xDAI on Gnosis Chain, Sepolia ETH on Sepolia. It needs gas for its own transactions. It does not need BZZ for storage: the payer funds the batch through the registry.
 3. **Use the chunk-signer key as the node's key.** Bee keeps its Ethereum key as a JSON keystore in its data directory (`keys/swarm.key`; check your Bee version's documentation). The node's address must equal the volume's `chunkSigner` exactly: Postage checks `batch.owner` against the stamp signer.
 4. **Upload with the batch ID, not the volume ID.** Pass `batchId` from `getVolume` or the creating event in the `swarm-postage-batch-id` header of `/bzz`, `/bytes` or `/chunks`. Bee lists batches owned by its key under `GET /stamps` once it has synced the batch from the chain.
 

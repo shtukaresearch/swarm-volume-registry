@@ -196,7 +196,7 @@ def on_post_build(config):
         "",
         "Every page of this site is also published as Markdown at the URLs below. "
         "Agents should prefer them to the HTML. `llms-full.txt` is the integration "
-        "pages concatenated. The v2 deployment is on Sepolia testnet only.",
+        "pages concatenated. The current release, v2, is deployed on Gnosis Chain.",
         "",
         "## Integration",
         "",

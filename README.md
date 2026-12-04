@@ -25,7 +25,7 @@ The integration docs are published at **<https://volumes.md/>**, with each page 
 
 ### For integrators
 
-- [`docs/usage.md`](./docs/usage.md) — integration reference for `v2-rc4` (Sepolia testnet). Deployment and ABI, setup walkthroughs with `cast`, web3.py, viem and ethers, API reference, events, errors and revert semantics, retirement and revocation, cost estimation, Bee upload guide.
+- [`docs/usage.md`](./docs/usage.md) — integration reference for `v2` (Gnosis Chain), with `v2-rc4` on Sepolia for testing. Deployment and ABI, setup walkthroughs with `cast`, web3.py, viem and ethers, API reference, events, errors and revert semantics, retirement and revocation, cost estimation, Bee upload guide.
 - [`docs/KEEPERS.md`](./docs/KEEPERS.md) — keeper operations guide: revert semantics, gas limits, scheduling, monitoring.
 
 ### For contributors

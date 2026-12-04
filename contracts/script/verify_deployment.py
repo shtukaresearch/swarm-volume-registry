@@ -28,6 +28,7 @@ from export_deployment import (
 CONTRACT = "src/VolumeRegistry.sol:VolumeRegistry"
 ENCODED_CONSTRUCTOR = re.compile(r"0x[0-9a-f]{256}\Z")
 SUPPORTED_VERIFIERS = {"etherscan", "blockscout"}
+FORGE_API_KEY_ENV = "ETHERSCAN_API_KEY"
 
 
 def profile_string(profile: dict[str, Any], key: str, profile_name: str) -> str:
@@ -142,6 +143,20 @@ def verification_command(
     return command
 
 
+def verification_env(settings: dict[str, str]) -> dict[str, str]:
+    """The environment for forge, carrying exactly the profile's API key or none.
+
+    Forge reads ``--etherscan-api-key`` from ``ETHERSCAN_API_KEY`` for every verifier,
+    Blockscout included. Passing the key there rather than on the command line keeps it
+    out of the process list and of any error that echoes the command.
+    """
+    env = dict(os.environ)
+    env.pop(FORGE_API_KEY_ENV, None)
+    if "api_key_env" in settings:
+        env[FORGE_API_KEY_ENV] = os.environ[settings["api_key_env"]]
+    return env
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile", help="profile name from deployments.toml")
@@ -176,7 +191,7 @@ def main() -> None:
     )
 
     print(f"verifying {deployment_path.relative_to(CONTRACTS)} with {settings['verifier']}")
-    subprocess.run(command, cwd=CONTRACTS, check=True)
+    subprocess.run(command, cwd=CONTRACTS, env=verification_env(settings), check=True)
     print(settings["explorer_url"].format(address=deployment["address"]))
 
 

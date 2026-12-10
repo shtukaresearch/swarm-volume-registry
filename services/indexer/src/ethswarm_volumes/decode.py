@@ -221,6 +221,8 @@ _VERSIONS = {
     "v2-rc2": {"abis": _V2_RC1_EVENT_ABIS, "enums": _V1_ENUMS},
     "v2-rc3": {"abis": _V2_RC3_EVENT_ABIS, "enums": _V1_ENUMS},
     "v2-rc4": {"abis": _V2_RC3_EVENT_ABIS, "enums": _V2_RC4_ENUMS},
+    # Same source as v2-rc4; only the compiler and the constructor arguments differ.
+    "v2": {"abis": _V2_RC3_EVENT_ABIS, "enums": _V2_RC4_ENUMS},
 }
 
 

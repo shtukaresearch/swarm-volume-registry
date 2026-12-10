@@ -41,10 +41,17 @@
       "chain_id": 11155111,
       "registry": "0xe491308994af391a32191a8c380ca818dad332a4",
       "genesis_block": 12052651
+    },
+    {
+      "network": "gnosis",
+      "registry_version": "v2",
+      "chain_id": 100,
+      "registry": "0x27b4d5fb2a10a70883941d49c43cfb6ce0a06eef",
+      "genesis_block": 49610144
     }
   ],
   "latest": {
-    "gnosis": "gnosis-v1",
+    "gnosis": "gnosis-v2",
     "sepolia": "sepolia-v2-rc4"
   }
 }

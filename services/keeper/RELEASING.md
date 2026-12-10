@@ -49,12 +49,24 @@ umask 077
 {
   printf 'PRIVATE_KEY=%s\n' "$(cast wallet private-key --account "keeper-cloudflare-$LABEL")"
   printf 'RPC_URL=https://…,https://…\nTELEGRAM_BOT_TOKEN=…\nTELEGRAM_CHAT_ID=-100…\n'
+  printf 'TELEGRAM_WEBHOOK_SECRET=%s\n' "$(openssl rand -hex 32)"
+  printf 'TELEGRAM_WEBHOOK_URL=https://keeper-cloudflare-%s.<subdomain>.workers.dev/telegram\n' "$LABEL"
 } > ".secrets.$LABEL"
 pnpm exec wrangler secret bulk ".secrets.$LABEL" --env "$LABEL"
 rm ".secrets.$LABEL"
 ```
 
 The Worker does not exist yet, so `wrangler` creates a placeholder under its name, with no code and no cron trigger, to hold the secrets. Run it under your own `wrangler login`: the CI token can redeploy a Worker but not create one.
+
+`TELEGRAM_WEBHOOK_SECRET` is Telegram's webhook `secret_token`, but you choose it, not Telegram: generate a fresh one per Worker. The Worker hands it to Telegram when it registers the webhook, so no one has to copy it anywhere else. `TELEGRAM_WEBHOOK_URL` is optional; it is what lets the group's `/verbosity` reach this keeper. Telegram allows one webhook per bot, and a Worker with this secret takes the webhook back on every tick, so set it only if the new keeper is to own the command. Then remove it from the outgoing Worker, or the two take turns holding the webhook until that Worker is deleted:
+
+```sh
+pnpm exec wrangler secret delete TELEGRAM_WEBHOOK_URL --name <outgoing worker>
+```
+
+Without it, the Worker leaves the webhook wherever it is ([README](./README.md#configuration)).
+
+A change that adds a name to `secrets.required` must have it set on every env's Worker in `wrangler.jsonc` before it merges, with `pnpm exec wrangler secret put <NAME> --env <env>`; otherwise `keeper-deploy` fails for that Worker.
 
 ## C4. Merge
 
@@ -69,4 +81,4 @@ curl "https://keeper-cloudflare-$LABEL.<subdomain>.workers.dev/health"
 pnpm exec wrangler tail --env "$LABEL" --format json
 ```
 
-Wait for one cron tick and confirm the run reports `ok` against the new registry address.
+Wait for one cron tick and confirm the run reports `ok` against the new registry address. With `TELEGRAM_WEBHOOK_URL` set, that tick also logs `keeper/webhook-registered`, and `/verbosity` in the group replies with the current level.

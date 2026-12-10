@@ -7,6 +7,10 @@ before changing code. The rules below cover pull requests.
 
 - One change per PR. Keep unrelated fixes, refactors and doc rewrites out; mention them
   in the description as follow-ups instead.
+- Do not stack PRs for unrelated changes. Pointing a deployment at a new release (a
+  keeper env switched to the next registry) is its own PR.
+- Describe a PR against its base branch, `main`. If a PR is retargeted, rewrite its
+  description against the new base.
 - Changes to the keeper stay under `services/keeper/`, documented in its
   [README](services/keeper/README.md). Do not edit [`docs/KEEPERS.md`](docs/KEEPERS.md),
   the guide for anyone writing a keeper, in a keeper PR. If the change makes the guide
@@ -28,9 +32,24 @@ prerequisites, and steps that are added, removed or reordered. If the overview i
 `RELEASING.md` (release names, the summaries of Parts B and C) no longer holds, update
 it too.
 
+A runbook covers every step still done by hand: initial deployment, updates and secret
+rotation. Code redeploys are CI's job, so the keeper runbook covers creating a
+deployment, its wallet and its secrets.
+
 Merging to `main` deploys: a change under `services/keeper/` redeploys the keeper, and
 one under `services/indexer/` that raises the version in `pyproject.toml` publishes to
-PyPI. Say so in the description when a PR does either.
+PyPI. Say so in the description when a PR does either, and link the runbook steps a
+deployer has to follow.
+
+## Secrets and configuration
+
+- Do not commit anything that identifies our accounts, such as a webhook URL containing
+  the Cloudflare account name. Make it a secret.
+- For each new secret or variable, the runbook and the description state whether it is
+  required, what happens when an optional one is unset, and where it is set (a
+  developer's machine, GitHub secrets, the Cloudflare secret store).
+- Do not hardcode a value that can be configured or measured, such as a chat ID or a
+  gas limit (estimate it). If a constant is unavoidable, say why in the description.
 
 ## Title
 
@@ -43,8 +62,9 @@ Conventional Commits with a scope where one applies, in the imperative, lower ca
 List what the PR changes and nothing else. No preamble, no restating the title, no
 summary of the summary, no "this PR aims to", no closing remarks.
 
-1. **Why**, in one or two sentences, only when the title doesn't make it obvious. Link
-   the issue (`Closes #N`) or audit finding.
+1. **Context**: the problem and why this change solves it, enough for a reviewer who has
+   not followed the work to understand the PR. Usually one or two sentences. Link the
+   issue (`Closes #N`) or audit finding.
 2. **Changes**: a bullet list of concrete changes, naming files, functions, flags or
    behaviour. One bullet per change; nest only where a change has parts.
 3. **Testing**: the commands actually run and their result (`forge test`: 125 passed,

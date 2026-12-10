@@ -65,8 +65,9 @@ summary of the summary, no "this PR aims to", no closing remarks.
 1. **Context**: the problem and why this change solves it, enough for a reviewer who has
    not followed the work to understand the PR. Usually one or two sentences. Link the
    issue (`Closes #N`) or audit finding.
-2. **Changes**: a bullet list of concrete changes, naming files, functions, flags or
-   behaviour. One bullet per change; nest only where a change has parts.
+2. **Changes**: what the PR does differently, in terms of behaviour, interfaces and
+   decisions. Do not list the files changed; GitHub already shows them. Name a file,
+   function or flag only when a reviewer needs it to follow the change.
 3. **Testing**: the commands actually run and their result (`forge test`: 125 passed,
    7 skipped). Say what was not tested, such as a live deployment or verification.
 4. **Follow-ups**, if any: work deliberately left out.

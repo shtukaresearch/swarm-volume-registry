@@ -68,8 +68,9 @@ summary of the summary, no "this PR aims to", no closing remarks.
 2. **Changes**: what the PR does differently, in terms of behaviour, interfaces and
    decisions. Do not list the files changed; GitHub already shows them. Name a file,
    function or flag only when a reviewer needs it to follow the change.
-3. **Testing**: the commands actually run and their result (`forge test`: 125 passed,
-   7 skipped). Say what was not tested, such as a live deployment or verification.
+3. **Testing**, only for checks CI does not run: a live run, a fork test against a
+   chain, a deployment read back from an RPC. Do not paste test commands or pass counts;
+   CI already reports them. Say what has not been tried live.
 4. **Follow-ups**, if any: work deliberately left out.
 
 Prefer a table over prose for comparisons, before/after results and deployment facts

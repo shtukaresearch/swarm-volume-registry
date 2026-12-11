@@ -80,7 +80,8 @@ steps are in [`RELEASING.md`](./RELEASING.md).
 ## Keeper
 
 [`services/keeper`](./services/keeper) is the keeper: one Cloudflare Worker per
-registry deployment, each an env in its `wrangler.jsonc`. A standalone pnpm project (Node 24)
+registry deployment, each an env in its `wrangler.jsonc`, which can instead run from a
+scheduled GitHub Actions job. A standalone pnpm project (Node 24)
 with its own lockfile; nothing else in the repository depends on it.
 
 ```sh
@@ -95,7 +96,8 @@ python3 -m unittest discover -s scripts/tests
 None of this needs chain access or Cloudflare credentials. CI runs the same
 steps (`.github/workflows/keeper-ci.yml`), and a merge to `main` deploys the keeper
 (`.github/workflows/keeper-deploy.yml`; [`services/keeper/RELEASING.md`](./services/keeper/RELEASING.md) for a
-new deployment). Setup,
+new deployment). `.github/workflows/keeper-run.yml` runs the deployments on GitHub
+Actions. Setup, choosing a platform,
 configuration and local runs are in its [README](./services/keeper/README.md).
 
 ## Indexer

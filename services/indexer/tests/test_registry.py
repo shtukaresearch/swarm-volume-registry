@@ -141,7 +141,7 @@ def test_rejects_latest_pointer_off_its_network(latest):
 def test_select_by_label_network_then_chain_address():
     reg = registry.DEFAULT_REGISTRY
     assert registry.select(reg, "gnosis-v1").label == "gnosis-v1"
-    assert registry.select(reg, "gnosis").label == "gnosis-v1"  # via latest
+    assert registry.select(reg, "gnosis").label == reg.latest["gnosis"]  # via latest
     assert registry.select(reg, f"100:{GNOSIS_V1}").label == "gnosis-v1"
     assert registry.select(reg, "nope") is None
     assert registry.select(reg, None) is None  # ambiguous: several present

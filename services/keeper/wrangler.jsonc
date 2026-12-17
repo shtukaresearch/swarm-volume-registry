@@ -2,8 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Each env below is one registry deployment, keyed by its deployment label
   // (`<network>-<release>`, as in contracts/deployments/), and deploys as its own
-  // Worker named `keeper-cloudflare-<label>`. Top level is not a deployment: it
-  // holds only what the envs share.
+  // Worker named `keeper-cloudflare-<label>`, unless the repository variable
+  // KEEPER_PLATFORM_<LABEL> is `github`: then keeper-run.yml runs it from GitHub
+  // Actions as `keeper-github-<label>`, with this same configuration
+  // (README.md). Top level is not a deployment: it holds only what the envs
+  // share.
   //
   // One Worker per registry deployment, never repointed: a new deployment
   // replaces its predecessor's env here, and the predecessor's Worker keeps

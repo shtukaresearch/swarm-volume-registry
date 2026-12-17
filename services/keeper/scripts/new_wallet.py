@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Create a keeper deployment's wallet in the Foundry keystore and fund it with gas.
 
-Every keeper Worker has its own wallet, so a new registry deployment needs a new
-one. The keystore account is named after the Worker,
-``keeper-cloudflare-<label>``, where ``<label>`` is the deployment label that
-keys the env in ``wrangler.jsonc`` (``sepolia-v2-rc3``). It is funded from
+Every keeper deployment has its own wallet, so a new registry deployment needs
+a new one. The keystore account is named after the platform that runs it,
+``keeper-<platform>-<label>``: ``keeper-cloudflare-<label>`` is the Worker's
+name, and ``keeper-github-<label>`` the name a GitHub Actions run reports
+under. ``<label>`` is the deployment label that keys the env in
+``wrangler.jsonc`` (``sepolia-v2-rc3``). It is funded from
 another keystore account, named by ``--funder``, with the native token only: a
 keeper pays gas and never holds BZZ.
 
@@ -13,7 +15,7 @@ different chain from that record, and an account name already in the keystore.
 ``--existing`` instead requires the account to exist and only funds it, which
 finishes a run that created the wallet but failed to fund it, or tops one up.
 It never prints or stores the private key; ``RELEASING.md`` shows how to hand it
-to the Worker.
+to the platform.
 """
 
 from __future__ import annotations
@@ -34,15 +36,16 @@ LABEL = re.compile(
     r"(?P<network>[a-z][a-z0-9]*)-(?P<release>v[1-9][0-9]*(-rc[1-9][0-9]*)?)\Z"
 )
 ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}\Z")
+PLATFORMS = ("cloudflare", "github")
 
 
 def fail(message: str) -> NoReturn:
     raise SystemExit(message)
 
 
-def account_name(label: str) -> str:
-    """The keystore account for a deployment label: the name of its Worker."""
-    return f"keeper-cloudflare-{label}"
+def account_name(label: str, platform: str = "cloudflare") -> str:
+    """The keystore account for a deployment label: its name on `platform`."""
+    return f"keeper-{platform}-{label}"
 
 
 def record_chain_id(label: str, records: Path = RECORDS) -> int:
@@ -217,6 +220,12 @@ def main(argv: list[str] | None = None) -> None:
         help="keystore account that pays, funded on the deployment's chain",
     )
     parser.add_argument(
+        "--platform",
+        choices=PLATFORMS,
+        default="cloudflare",
+        help="where the deployment runs, which names the account (default: cloudflare)",
+    )
+    parser.add_argument(
         "--existing",
         action="store_true",
         help="fund the existing keystore account instead of creating it",
@@ -228,7 +237,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
 
-    account = account_name(args.label)
+    account = account_name(args.label, args.platform)
     value = parse_value(args.value)
     chain_id = record_chain_id(args.label)
     check_keystore(account, (KEYSTORES / account).exists(), args.existing)

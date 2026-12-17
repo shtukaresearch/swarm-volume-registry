@@ -300,4 +300,5 @@ package (B4).
 
 Steps C1–C5 are in [`services/keeper/RELEASING.md`](services/keeper/RELEASING.md):
 switch the keeper's env and code to the release (C1), create and fund its wallet (C2),
-set its secrets (C3), merge, which deploys it (C4), and check its first run (C5).
+set its secrets on Cloudflare or GitHub Actions (C3), merge, which deploys or schedules it
+(C4), and check its first run (C5).

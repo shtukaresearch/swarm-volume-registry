@@ -19,6 +19,12 @@ class AccountName(unittest.TestCase):
             "keeper-cloudflare-sepolia-v2-rc3",
         )
 
+    def test_on_github_is_the_name_runs_report_under(self) -> None:
+        self.assertEqual(
+            new_wallet.account_name("gnosis-v2", "github"),
+            "keeper-github-gnosis-v2",
+        )
+
 
 class RecordChainId(unittest.TestCase):
     def setUp(self) -> None:

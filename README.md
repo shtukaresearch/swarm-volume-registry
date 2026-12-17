@@ -46,7 +46,7 @@ contracts/         Foundry project — VolumeRegistry contract and tests
   deployments/     Deployment records, one per network and release
   lib/             Submodules: forge-std, storage-incentives
 services/          Off-chain services, each a standalone project
-  keeper/          Cloudflare Worker keeper (pnpm, Node 24)
+  keeper/          keeper: Cloudflare Worker or GitHub Actions job (pnpm, Node 24)
   indexer/         ethswarm-volumes — indexer and CLI for VolumeRegistry deployments (Python)
 docs/              Design and integration documentation (source of the docs website)
 website/           MkDocs configuration for the docs website

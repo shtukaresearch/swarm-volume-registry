@@ -468,6 +468,31 @@ Like `trigger`, `importVolume` costs much more when it tops up than when the bat
 
 Anyone with an active account can register any live batch, so a batch you own may also underlie other people's volumes. Top-ups are idempotent per batch: whichever volume is triggered first pays, and the others find nothing to pay. Do not assume a batch maps to one volume.
 
+### What an import costs
+
+`importVolume` tops the batch up to the full `graceBlocks` target in the same transaction, whatever it held before. The charge is the [§12](#12-how-top-ups-work) deficit:
+
+```
+remaining = normalisedBalance − currentTotalOutPayment     (from Postage, per chunk)
+charge    = max(0, lastPrice × graceBlocks − remaining) × 2^depth
+```
+
+A batch kept for a shorter runway than this deployment's is charged the difference all at once. Batches from the v1 registry (below) were kept for one day (`graceBlocks = 17280`), so importing one into Gnosis `v2` costs about six days of storage up front, on top of the daily drain afterwards. Fourteen v1 volumes of depths 18 to 21 cost 21.4 BZZ to import in November 2026, against 3.6 BZZ a day once imported. If the payer's balance or allowance is short of the charge, `importVolume` reverts `ImportTopupFailed`, so size the allowance for the import, not for the daily cost. Simulating `importVolume` from the owner (`eth_call`) before sending tells you whether it will succeed at current state.
+
+### Moving a volume from the v1 registry
+
+A v1 volume's ID is its batch ID, and the batch is an ordinary Postage batch, so it can be imported as above. For each volume:
+
+1. Set up the owner's account on `v2` if it has none: the owner calls `designateFundingWallet(payer)`, the payer calls `BZZ.approve(registry, amount)` for at least the import charge plus the runway it intends to fund, then `confirmAuth(owner)` ([§6](#6-safe-as-payer)).
+2. The owner calls `importVolume(batchId, ttlExpiry)` on `v2`, with the v1 volume's `ttlExpiry` or `0`.
+3. The owner calls `deleteVolume(batchId)` on the v1 registry (`0x9639ae4c7a8fa9efe585738d516a3915ddd02aad`).
+
+When every volume has moved, the payer can call `revoke(owner)` on v1 and set its BZZ allowance to v1 to zero.
+
+- Import before deleting, so the batch is never without a registry keeping it funded. Until it is deleted from v1, v1 keepers may still top it up from the v1 payer.
+- `importVolume` makes the caller the owner, so each v1 owner imports and deletes its own volumes with its own key. A Safe can batch these calls only for the volumes it owns itself.
+- The volume gets a new `volumeId` on `v2` ([§3](#3-concepts)). The `batchId`, the chunk signer and the stored data do not change, and uploads continue with the same batch.
+
 ## 6. Safe as payer
 
 This is Profile B. The owner EOA calls `designateFundingWallet(SAFE)`. The Safe then executes two calls, ideally in one Safe transaction through `MultiSendCallOnly`:
@@ -588,6 +613,53 @@ const nextVolumeId = keccak256(encodeAbiParameters([{ type: "address" }, { type:
 ```js
 const { nonce } = await registry.getAccount(signer.address);
 const nextVolumeId = keccak256(AbiCoder.defaultAbiCoder().encode(["address", "uint64"], [signer.address, nonce]));
+```
+<!-- /tabs -->
+
+### Listing an owner's volumes
+
+Every successful creating call uses up one nonce, and volume IDs are never reused, so the IDs `keccak256(abi.encode(owner, i))` for `i` from `0` to `nonce − 1` are exactly the owner's volumes, current and Retired. Read each with `getVolume` and filter on `status`. This needs only `eth_call`, so it works on nodes that cap or prune `eth_getLogs` and on light clients that verify state proofs, where an event query may not.
+
+<!-- tabs -->
+**cast**
+
+```sh
+OWNER=$YOU   # or any owner address
+NONCE=$(cast call $REGISTRY "getAccount(address)((address,bool,uint64))" $OWNER | tr -d '()' | cut -d, -f3 | tr -d ' ')
+for i in $(seq 0 $((NONCE - 1))); do
+  cast call $REGISTRY "getVolume(bytes32)($VIEW)" $(cast keccak $(cast abi-encode "f(address,uint64)" $OWNER $i))
+done
+```
+
+**web3.py**
+
+```python
+owner = me.address   # or any owner address
+nonce = registry.functions.getAccount(owner).call()[2]
+ids = [w3.keccak(encode(["address", "uint64"], [owner, i])) for i in range(nonce)]
+volumes = [registry.functions.getVolume(i).call() for i in ids]
+```
+
+**viem**
+
+```js
+const owner = account.address;   // or any owner address
+const { nonce } = await client.readContract({ ...registry, functionName: "getAccount", args: [owner] });
+const ids = Array.from({ length: Number(nonce) }, (_, i) =>
+  keccak256(encodeAbiParameters([{ type: "address" }, { type: "uint64" }], [owner, BigInt(i)])));
+const volumes = await Promise.all(
+  ids.map((id) => client.readContract({ ...registry, functionName: "getVolume", args: [id] })));
+```
+
+**ethers**
+
+```js
+const owner = signer.address;   // or any owner address
+const { nonce } = await registry.getAccount(owner);
+const coder = AbiCoder.defaultAbiCoder();
+const ids = Array.from({ length: Number(nonce) }, (_, i) =>
+  keccak256(coder.encode(["address", "uint64"], [owner, i])));
+const volumes = await Promise.all(ids.map((id) => registry.getVolume(id)));
 ```
 <!-- /tabs -->
 
@@ -834,6 +906,16 @@ If a volume was last created, imported or topped up at block `t0`, its batch sur
 On Gnosis `v2` (`graceBlocks = 120960`): `f ≈ 0.7736`, so at least ≈ 93576 blocks, about 5.42 days at 5-second blocks. On Sepolia `v2-rc4` (`graceBlocks = 300`): `f ≈ 0.9992`, so at least ≈ 299.8 blocks, about 60 minutes at 12-second blocks. Under flat or falling prices the runway is at least the full `graceBlocks`. A volume created with `registerVolume` has no guarantee until its first successful top-up.
 
 The bound assumes the PriceOracle's rate-limited path. An account with `PRICE_ORACLE_ROLE` can set the price directly. A paused Postage blocks top-ups while batches keep draining. If Postage's administrator raises `minimumValidityBlocks` above this deployment's `graceBlocks`, top-ups revert until users move to a compatible deployment.
+
+The bound also assumes the oracle is up to date. The `PriceOracle` adjusts the price at most once per round of 152 blocks. If adjustments stop for a while, the next ordinary `adjustPrice()` applies every missed round at once, each at the maximum rate of 1049417 / 1048576 (about +0.08%). The price then jumps at that moment, and a batch funded just before it has less runway than the bound: in the [v2-rc4 security review](https://github.com/shtukaresearch/swarm-volume-registry/blob/main/audits/v2-rc4-security-review-2026-11-25.md) (AUD-01), a backlog of 1,000 rounds turned seven days of runway into about 3.1. The backlog is public, so a keeper or UI can see a jump coming. With `ORACLE` set to the `PriceOracle` address from [§2](#2-contract-addresses):
+
+```sh
+ROUND=$(cast call $ORACLE "currentRound()(uint64)" | cut -d' ' -f1)
+LAST=$(cast call $ORACLE "lastAdjustedRound()(uint64)" | cut -d' ' -f1)
+echo "pending rounds: $(( ROUND - LAST - 1 ))"
+```
+
+The worst-case price after the next adjustment is about `lastPrice × (1049417 / 1048576)^(pending + 1)`. Runway at that price is a safer trigger threshold than runway at `lastPrice` alone.
 
 Wall-clock time is not guaranteed: block times vary. Trigger well inside the runway ([Running a keeper](./KEEPERS.md#scheduling)).
 

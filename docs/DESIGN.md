@@ -260,11 +260,15 @@ function getActiveVolumes(uint256 offset, uint256 limit)
 function getActiveVolumeCount() external view returns (uint256);
 
 function getAccount(address owner) external view returns (Account memory);
+
+function getRunway(bytes32 volumeId) external view returns (uint256);
 ```
 
 `getAccount` returns the full `Account`, including `nonce`, so an owner can compute the ID their next creating call will produce, provided their transactions land in order.
 
 `getActiveVolumes` is the keeper's primary read; returns enough data for off-chain policy filters (depth threshold, minimum TTL window, `accountActive`) without a second RPC round-trip per volume.
+
+`getRunway` returns the blocks left on an Active volume's batch at Postage's current `lastPrice`, assuming no further topup: `(normalisedBalance − currentTotalOutPayment) / lastPrice`. It returns 0 for an unknown or Retired volume and for a missing or exhausted batch. It is an estimate at today's price, not the §10.1 bound: it does not account for later price rises, including a PriceOracle catch-up over missed rounds, which the registry cannot observe ([ADR-0008](./adr/0008-runway-view.md)).
 
 ## 8. Trigger semantics
 

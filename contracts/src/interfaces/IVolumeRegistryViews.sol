@@ -209,4 +209,13 @@ interface IVolumeRegistryViews {
     /// @notice Counter salting the next batch minted by `createVolume`.
     ///         Unrelated to the per-owner volume-ID nonce.
     function nextNonce() external view returns (uint256);
+
+    /// @notice Blocks until the batch behind an Active volume runs out if it
+    ///         is not topped up again, at Postage's current `lastPrice`:
+    ///         `(normalisedBalance - currentTotalOutPayment) / lastPrice`.
+    ///         0 for an unknown or Retired volume, and for a batch that is
+    ///         missing or exhausted. An estimate at today's price, not a
+    ///         guarantee: any price rise shortens it, including a PriceOracle
+    ///         catch-up over missed rounds (DESIGN §7.4).
+    function getRunway(bytes32 volumeId) external view returns (uint256);
 }

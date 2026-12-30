@@ -124,4 +124,67 @@ contract ActiveSetAndViewsTest is RegistryFixture {
         assertTrue(a.active);
         assertEq(a.nonce, 3);
     }
+
+    // ------------------------------------------------------------------
+    // getRunway
+    // ------------------------------------------------------------------
+
+    function test_getRunway_afterCreate_isGraceBlocks() public {
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 2);
+        bytes32 id = _createDefaultVolume(OWNER, CHUNK_SIGNER);
+        assertEq(registry.getRunway(id), GRACE_BLOCKS);
+    }
+
+    function test_getRunway_drainsOnePerBlock() public {
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 2);
+        bytes32 id = _createDefaultVolume(OWNER, CHUNK_SIGNER);
+        _roll(5);
+        assertEq(registry.getRunway(id), GRACE_BLOCKS - 5);
+    }
+
+    function test_getRunway_matchesRemainingOverPrice() public {
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 2);
+        bytes32 batchId = _createThinExternalBatch(CHUNK_SIGNER);
+        bytes32 id = _registerDefault(OWNER, batchId);
+        _roll(1);
+        assertEq(registry.getRunway(id), _remaining(batchId) / stamp.lastPrice());
+    }
+
+    function test_getRunway_priceRise_shortensIt() public {
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 2);
+        bytes32 id = _createDefaultVolume(OWNER, CHUNK_SIGNER);
+        _roll(5);
+        stamp.setPrice(INITIAL_PRICE * 2);
+        // 10 blocks' worth left at the old price is 5 at double the price.
+        assertEq(registry.getRunway(id), (GRACE_BLOCKS - 5) / 2);
+    }
+
+    function test_getRunway_afterTrigger_restored() public {
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 4);
+        bytes32 id = _createDefaultVolume(OWNER, CHUNK_SIGNER);
+        _roll(5);
+        registry.trigger(id);
+        assertEq(registry.getRunway(id), GRACE_BLOCKS);
+    }
+
+    function test_getRunway_exhaustedBatch_isZero() public {
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 2);
+        bytes32 id = _createDefaultVolume(OWNER, CHUNK_SIGNER);
+        _roll(GRACE_BLOCKS);
+        // Still Active until a trigger notices, but nothing is left.
+        assertEq(uint8(registry.getVolume(id).status), uint8(IVolumeRegistryViews.Status.Active));
+        assertEq(registry.getRunway(id), 0);
+    }
+
+    function test_getRunway_unknownOrRetired_isZero() public {
+        assertEq(registry.getRunway(keccak256("unknown")), 0);
+
+        _activateAccount(OWNER, PAYER, _expectedCreateCharge(DEFAULT_DEPTH) * 2);
+        bytes32 id = _createDefaultVolume(OWNER, CHUNK_SIGNER);
+        vm.prank(OWNER);
+        registry.deleteVolume(id);
+        // The batch keeps its balance; the retired volume reports none.
+        assertGt(_remaining(_batchOf(id)), 0);
+        assertEq(registry.getRunway(id), 0);
+    }
 }

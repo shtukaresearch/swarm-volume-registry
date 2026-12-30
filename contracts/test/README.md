@@ -16,7 +16,7 @@ A clean-cache L1 run takes about 5 minutes (compilation plus invariant fuzzing);
 
 ```
 AccountStateMachine.t.sol       designate / confirmAuth / revoke handshake; nonce kept across account changes
-ActiveSetAndViews.t.sol         active-set swap-and-pop, pagination, getVolume / getAccount views
+ActiveSetAndViews.t.sol         active-set swap-and-pop, pagination, getVolume / getAccount / getRunway views
 ChargeCorrectness.t.sol         createVolume, trigger and importVolume move exactly the formula amount
 NonceAndVolumeId.t.sol          batch-ID and volume-ID derivation; per-owner account nonce
 PayerBoundedExposure.t.sol      revoked accounts, retired volumes and old payers are never charged

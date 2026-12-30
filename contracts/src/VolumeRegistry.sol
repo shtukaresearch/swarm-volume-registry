@@ -407,6 +407,18 @@ contract VolumeRegistry is IVolumeRegistry {
         }
     }
 
+    function getRunway(bytes32 volumeId) external view returns (uint256) {
+        Volume storage v = _volumes[volumeId];
+        if (v.status != Status.Active) return 0;
+        (address bOwner,,,, uint256 bNormalisedBalance,) = postage.batches(v.batchId);
+        uint256 outpayment = postage.currentTotalOutPayment();
+        if (bOwner == address(0) || bNormalisedBalance <= outpayment) return 0;
+        uint256 price = uint256(postage.lastPrice());
+        // Postage never sets a zero price in practice; don't divide by it.
+        if (price == 0) return type(uint256).max;
+        return (bNormalisedBalance - outpayment) / price;
+    }
+
     // =====================================================================
     // Internals
     // =====================================================================
